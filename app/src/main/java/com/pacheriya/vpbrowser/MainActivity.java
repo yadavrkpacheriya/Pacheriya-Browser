@@ -922,7 +922,7 @@ public class MainActivity extends Activity {
                 // the UA swap happens in onPageStarted. Custom Tab is only a manual fallback (menu) if a site still refuses.
                 // Redirect guard: block a main-frame jump to a different site that wasn't driven by a real, recent tap
                 // (idle redirects, refresh redirects, tap-hijack pop-unders). Only when the blocker is on.
-                boolean ownPage = t.url != null && t.url.startsWith("file:///android_asset/");   // the app's own home / manga / finder pages are trusted
+                boolean ownPage = own(t.url);   // the app's own home / manga / finder pages are trusted
                 if (ownPage && r.isForMainFrame()) t.navOkUntil = System.currentTimeMillis() + 8000;
                 if (ab(t) && !ownPage && r.isForMainFrame() && ("http".equals(sc) || "https".equals(sc))) {
                     try {
@@ -1790,12 +1790,12 @@ public class MainActivity extends Activity {
         }
         /** Finder "dialogue search": same speech engine, but writes the words in the clip's own language (no translation). Own pages only. */
         @JavascriptInterface public void subGoT(final double t0, final String b64) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || b64 == null || !b64.matches("[A-Za-z0-9+/=]*")) return;
+            if (!own(t.url) || b64 == null || !b64.matches("[A-Za-z0-9+/=]*")) return;
             ui.post(new Runnable() { public void run() { subTab = t; subCall("go", t0 + ",'" + b64 + "','transcribe'"); } });
         }
         /** Hand the finder page the bytes of a shared clip (content:// uri) or a direct video link, so it can read the sound track. Own pages only, max 16 MB. */
         @JavascriptInterface public void clipBytes(final int id, final String src) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || src == null) return;
+            if (!own(t.url) || src == null) return;
             final WebView wv = t.wv;
             new Thread(new Runnable() { public void run() {
                 String out = "";
@@ -1827,7 +1827,7 @@ public class MainActivity extends Activity {
             try { android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE); int mx = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC); am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(0, Math.min(mx, Math.round(f * mx))), 0); } catch (Throwable e) { /* ignore */ }
         }
         @JavascriptInterface public void http(final int id, final String url) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || url == null || !url.startsWith("https://api.mangadex.org/")) return;
+            if (!own(t.url) || url == null || !url.startsWith("https://api.mangadex.org/")) return;
             new Thread(new Runnable() {
                 public void run() {
                     boolean ok = false;
@@ -1853,7 +1853,7 @@ public class MainActivity extends Activity {
             }).start();
         }
         @JavascriptInterface public void img(final int id, final String url) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || url == null || !url.startsWith("https://")) return;
+            if (!own(t.url) || url == null || !url.startsWith("https://")) return;
             String hh = Uri.parse(url).getHost();
             if (hh == null || !(hh.equals("uploads.mangadex.org") || hh.endsWith(".mangadex.network") || hh.endsWith(".mangadex.org"))) return;
             new Thread(new Runnable() {
@@ -1893,7 +1893,7 @@ public class MainActivity extends Activity {
             try { String p = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_VIDEO : Manifest.permission.READ_EXTERNAL_STORAGE; return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; } catch (Throwable e) { return false; }
         }
         @JavascriptInterface public String scanAllVideos() {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return "[]";
+            if (!own(t.url)) return "[]";
             org.json.JSONArray arr = new org.json.JSONArray();
             try {
                 String[] proj = { MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.RELATIVE_PATH };
@@ -1918,7 +1918,7 @@ public class MainActivity extends Activity {
         }
         /** Returns a small base64 JPEG thumbnail for a video uri (data: URI), or "" if none. Called lazily per row so the list stays fast. */
         @JavascriptInterface public String thumb(String uriStr) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || uriStr == null) return "";
+            if (!own(t.url) || uriStr == null) return "";
             android.graphics.Bitmap bm = null;
             try {
                 android.net.Uri u = android.net.Uri.parse(uriStr);
@@ -1976,14 +1976,14 @@ public class MainActivity extends Activity {
 
         /** Let the app's own asset pages (manga, finder, library) record a readable history entry. Guarded to asset origin. */
         @JavascriptInterface public void histAdd(String title, String url) {
-            if (t.incognito || t.url == null || !t.url.startsWith("file:///android_asset/")) return;
+            if (t.incognito || !own(t.url)) return;
             if (title == null || url == null) return;
             Store.addHistory(sp, title, url);
         }
 
         /** Resolve a social/video page link to a direct video URL (og:video, twitter:player:stream, or a media .mp4 in the HTML). */
         @JavascriptInterface public void resolveVideo(final int id, final String link) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) { finderVid(id, ""); return; }
+            if (!own(t.url)) { finderVid(id, ""); return; }
             new Thread(new Runnable() { public void run() {
                 String found = "";
                 try {
@@ -2032,42 +2032,42 @@ public class MainActivity extends Activity {
 
         /** Active download tasks (for the in-app Downloads screen): [{id,name,done,total,state}]. */
         @JavascriptInterface public String dlTasks() {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return "[]";
+            if (!own(t.url)) return "[]";
             return Downloader.tasksJson();
         }
-        @JavascriptInterface public void dlPause(String id)  { if (t.url != null && t.url.startsWith("file:///android_asset/")) Downloader.pause(id); }
-        @JavascriptInterface public void dlResume(String id) { if (t.url != null && t.url.startsWith("file:///android_asset/")) Downloader.resume(id, MainActivity.this); }
-        @JavascriptInterface public void dlCancel(String id) { if (t.url != null && t.url.startsWith("file:///android_asset/")) Downloader.cancel(id, getApplicationContext()); }
+        @JavascriptInterface public void dlPause(String id)  { if (own(t.url)) Downloader.pause(id); }
+        @JavascriptInterface public void dlResume(String id) { if (own(t.url)) Downloader.resume(id, MainActivity.this); }
+        @JavascriptInterface public void dlCancel(String id) { if (own(t.url)) Downloader.cancel(id, getApplicationContext()); }
 
         /** Durable key/value store for the app's own asset pages (home site list, manga filters), kept in app prefs so updates never wipe it. */
         /** The page script calls this only when the user taps a real link/button — authorizes a cross-site navigation. */
         @JavascriptInterface public void realTap() { t.lastRealTap = System.currentTimeMillis(); }
 
         @JavascriptInterface public String prefGet(String key) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return "";
+            if (!own(t.url)) return "";
             return sp.getString("kv_" + key, "");
         }
         @JavascriptInterface public void prefSet(String key, String val) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return;
+            if (!own(t.url)) return;
             sp.edit().putString("kv_" + key, val).apply();
         }
 
         @JavascriptInterface public String savedList(String key) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return "[]";
+            if (!own(t.url)) return "[]";
             if (!"hist".equals(key) && !"bm".equals(key)) return "[]";
             return Store.get(sp, key).toString();
         }
         @JavascriptInterface public void savedOpen(String url) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || url == null) return;
+            if (!own(t.url) || url == null) return;
             final String u = url;
             ui.post(new Runnable() { public void run() { if (cur != null) { cur.lastTap = System.currentTimeMillis(); cur.pageHost = null; cur.navOkUntil = System.currentTimeMillis() + 8000; cur.wv.loadUrl(u); } } });
         }
         @JavascriptInterface public void savedClear(String key) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return;
+            if (!own(t.url)) return;
             if ("hist".equals(key) || "bm".equals(key)) sp.edit().putString(key, "[]").apply();
         }
         @JavascriptInterface public String listDownloads() {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/")) return "[]";
+            if (!own(t.url)) return "[]";
             org.json.JSONArray arr = new org.json.JSONArray();
             try {
                 String[] proj = { MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DATE_ADDED };
@@ -2104,7 +2104,7 @@ public class MainActivity extends Activity {
             return arr.toString();
         }
         @JavascriptInterface public void playDownload(final String uri, final String mime) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || uri == null) return;
+            if (!own(t.url) || uri == null) return;
             ui.post(new Runnable() { public void run() {
                 try {
                     Intent in = new Intent(MainActivity.this, PlayerActivity.class);
@@ -2117,19 +2117,19 @@ public class MainActivity extends Activity {
             }});
         }
         @JavascriptInterface public void deleteDownload(String uri) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || uri == null) return;
+            if (!own(t.url) || uri == null) return;
             try { getContentResolver().delete(Uri.parse(uri), null, null); } catch (Throwable e) { try { new java.io.File(Uri.parse(uri).getPath()).delete(); } catch (Throwable x) {} }
         }
         /** Copy text for the app's own pages (finder "Ask AI" prompt). */
         @JavascriptInterface public void copyText(String txt) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || txt == null) return;
+            if (!own(t.url) || txt == null) return;
             try { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("prompt", txt)); } catch (Throwable e) { /* ignore */ }
         }
-        @JavascriptInterface public String diag() { return (t.url != null && t.url.startsWith("file:///android_asset/")) ? Diag.report() : ""; }
-        @JavascriptInterface public void diagClear() { if (t.url != null && t.url.startsWith("file:///android_asset/")) Diag.clear(); }
-        @JavascriptInterface public void diagCopy(String txt) { if (t.url == null || !t.url.startsWith("file:///android_asset/")) return; try { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", txt)); toast("Diagnostics copied - paste it to Claude"); } catch (Throwable e) { toast("Could not copy"); } }
+        @JavascriptInterface public String diag() { return (own(t.url)) ? Diag.report() : ""; }
+        @JavascriptInterface public void diagClear() { if (own(t.url)) Diag.clear(); }
+        @JavascriptInterface public void diagCopy(String txt) { if (!own(t.url)) return; try { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", txt)); toast("Diagnostics copied - paste it to Claude"); } catch (Throwable e) { toast("Could not copy"); } }
         @JavascriptInterface public void webfetch(final int id, final String url) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || url == null) return;
+            if (!own(t.url) || url == null) return;
             Diag.bump("assistant_searches");
             final WebView wv = t.wv;
             new Thread(new Runnable() {
@@ -2142,7 +2142,7 @@ public class MainActivity extends Activity {
             }).start();
         }
         @JavascriptInterface public void frameText(final int id, final String b64) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || b64 == null) return;
+            if (!own(t.url) || b64 == null) return;
             final WebView wv = t.wv;
             ocrPool.execute(new Runnable() {
                 public void run() {
@@ -2154,7 +2154,7 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void upload(final int id, final String b64) {
-            if (t.url == null || !t.url.startsWith("file:///android_asset/") || b64 == null) return;
+            if (!own(t.url) || b64 == null) return;
             final WebView wv = t.wv;
             new Thread(new Runnable() {
                 public void run() {
@@ -2445,6 +2445,9 @@ public class MainActivity extends Activity {
         cur.navOkUntil = System.currentTimeMillis() + 8000;
         cur.wv.loadUrl(upgrade(cur, url));
     }
+
+    /** The app's own bundled pages — trusted for the sensitive JS bridge. Both schemes serve the same asset files. */
+    private boolean own(String u) { return u != null && (u.startsWith("file:///android_asset/") || u.startsWith("https://appassets.androidplatform.net/assets/")); }
 
     /** True when the ad blocker should run for this tab (global switch on AND this site is not on the per-site allow list). */
     private boolean ab(Tab t) { return adblock && (t == null || !t.adOff); }

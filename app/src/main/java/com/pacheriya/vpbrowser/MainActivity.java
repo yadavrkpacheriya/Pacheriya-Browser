@@ -819,7 +819,12 @@ public class MainActivity extends Activity {
         WebView w = new WebView(this);
         w.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, android.view.MotionEvent e) {
-                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) t.lastTap = System.currentTimeMillis();
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN || e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    // A genuine finger touch also authorizes the navigation it triggers, so a real tap -> redirect is never
+                    // mistaken for an ad redirect (this is what blocked some sites' own age-check / consent hops).
+                    t.lastTap = System.currentTimeMillis();
+                    t.lastRealTap = System.currentTimeMillis();
+                }
                 return false;
             }
         });

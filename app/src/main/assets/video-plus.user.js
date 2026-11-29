@@ -163,7 +163,23 @@
           if ((d.innerText || '').trim().length > 40) return;
           collapse(d);
         });
-        // ad iframes/scripts from ad hosts, by element src (already blocked at load, this cleans visible frames)
+        // a box the page itself LABELS "Advertisement" / "Sponsored" — injected banners that carry no ad class/id.
+        // Only an exact short label counts, so real article text that merely mentions the word is never touched.
+        [].forEach.call(document.querySelectorAll('span,div,p,small,label,a'), function (lab) {
+          var txt = (lab.textContent || '').trim();
+          if (!/^(advertisement|sponsored|sponsored links?|advertisements?|ad|ads by google|promoted)$/i.test(txt)) return;
+          if (lab.children.length > 2) return;                       // a container, not a little label
+          var box = lab, up = 0;
+          while (box.parentElement && up < 4) {                       // climb to the whole ad block
+            var p = box.parentElement;
+            if (p === document.body || p.tagName === 'MAIN' || p.tagName === 'ARTICLE' || p.tagName === 'HEADER' || p.tagName === 'NAV') break;
+            box = p; up++;
+          }
+          // don't swallow a block that also holds the page's own text (a video title, article…)
+          var own = (box.innerText || '').replace(/^(advertisement|sponsored[^\n]*)\n?/i, '').trim();
+          if (own.length > 90) return;
+          collapse(box);
+        });
       } catch (e) {}
     }
     function collapse(el) { try { el.style.setProperty('display', 'none', 'important'); el.style.setProperty('height', '0', 'important'); el.style.setProperty('min-height', '0', 'important'); } catch (e) {} }

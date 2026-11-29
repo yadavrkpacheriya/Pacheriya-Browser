@@ -24,7 +24,11 @@ final class AdBlock {
         "ads.twitter.com", "analytics.twitter.com", "ads.linkedin.com", "adsymptotic.com", "adthrive.com", "tremorhub.com",
         "spotxchange.com", "springserve.com", "stickyadstv.com", "videohub.tv", "innovid.com", "flashtalking.com", "jwpltx.com", "imrworldwide.com",
         "outbrainimg.com", "tynt.com", "disqusads.com", "ads.pubmatic.com", "advertserve.com", "buysellads.com", "carbonads.net", "adbrite.com",
-        "clickaine.com", "clk-sec.com", "pushnami.com", "notix.io", "evadav.com", "pushprofit.net"
+        "clickaine.com", "clk-sec.com", "pushnami.com", "notix.io", "evadav.com", "pushprofit.net",
+        "highperformanceformat.com", "profitableratecpm.com", "effectiveratecpm.com", "pemsrv.com", "clickadilla.com",
+        "poptm.com", "popunder.net", "adprovider.net", "adsco.re", "juicyadv.com", "exoclick.net", "syndication.exosrv.com",
+        "ads-twitter.com", "bidgear.com", "adnetworkperformance.com", "galaksion.com", "adtng.com",
+        "bestadbid.com", "cpmrevenuegate.com", "hotbartab.com", "vidstreamads.com", "pubpushup.com"
     };
     private static final String[] PATHS = { "/pagead/", "/api/stats/ads", "/ptracking?" };
     private static final HashSet<String> SET = new HashSet<>(Arrays.asList(HOSTS));

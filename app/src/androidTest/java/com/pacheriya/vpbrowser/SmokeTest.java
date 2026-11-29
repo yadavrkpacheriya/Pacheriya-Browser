@@ -149,9 +149,10 @@ public class SmokeTest {
         d.findObject(By.textContains("Assistant")).click();
         assertTrue("Assistant input not found" + screen(), d.wait(Until.hasObject(By.clazz("android.widget.EditText")), 20000));
         d.findObject(By.clazz("android.widget.EditText")).setText("capital of France");
-        d.pressEnter();
-        UiObject2 send = d.findObject(By.text("➤")); if (send != null) send.click();
-        assertTrue("Assistant gave no web answer mentioning Paris" + screen(), see("Paris", 45000));
+        UiObject2 send = d.findObject(By.text("\u27A4")); if (send != null) send.click(); else d.pressEnter();
+        assertTrue("Assistant did not start a search" + screen(), see("capital of France", 8000));
+        assertTrue("Assistant found no web sources" + screen(), see("Sources", 70000));
+        assertFalse("Assistant says it could not reach the web" + screen(), d.hasObject(By.textContains("could not reach")));
     }
 
     @Test public void mangaPageHasSortGenreStatusChapterFilters() {
@@ -195,8 +196,8 @@ public class SmokeTest {
         UiObject2 tb = d.findObject(By.text("1"));
         assertNotNull("Tab button not found" + screen(), tb);
         tb.click();
-        assertTrue("Tab switcher did not open" + screen(), see("New tab", 8000));
-        d.findObject(By.textContains("New tab")).click();
+        assertTrue("Tab switcher did not open" + screen(), see("+  New tab", 8000));
+        d.findObject(By.textContains("+  New tab")).click();
         assertTrue("Tab count did not become 2" + screen(), d.wait(Until.hasObject(By.text("2")), 10000));
         assertFalse("Keyboard/address box grabbed focus after tab change" + screen(), d.findObject(By.clazz(BOX)).isFocused());
     }

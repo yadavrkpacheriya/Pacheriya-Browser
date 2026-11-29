@@ -9,6 +9,7 @@ android {
         targetSdk 34
         versionCode vCode
         versionName '1.0.' + vCode
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
         rel {
@@ -18,7 +19,11 @@ android {
             keyPassword 'vpbrowser'
         }
     }
-    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.rel } }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.rel }
+        // debug build type exists so instrumented UI tests can install and run on the CI emulator
+        debug { minifyEnabled false; signingConfig signingConfigs.rel }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { checkReleaseBuilds false; abortOnError false }
 }
@@ -42,4 +47,7 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
     implementation 'androidx.media3:media3-exoplayer-dash:1.4.1'
     implementation 'androidx.media3:media3-datasource:1.4.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+    androidTestImplementation 'androidx.test:runner:1.5.2'
 }

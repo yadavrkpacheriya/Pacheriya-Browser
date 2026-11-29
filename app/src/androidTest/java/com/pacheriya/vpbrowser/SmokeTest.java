@@ -24,6 +24,8 @@ public class SmokeTest {
 
     @Before public void setUp() {
         d = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        // the notification-permission dialog would otherwise cover the app on first launch
+        try { d.executeShellCommand("pm grant com.pacheriya.vpbrowser android.permission.POST_NOTIFICATIONS"); } catch (Exception e) { /* ignore */ }
     }
 
     private void launch() {
@@ -32,6 +34,8 @@ public class SmokeTest {
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK);
         c.startActivity(i);
         d.wait(Until.hasObject(By.pkg("com.pacheriya.vpbrowser").depth(0)), 15000);
+        // the in-app updater may offer a newer build: dismiss it
+        if (d.wait(Until.hasObject(By.text("Later")), 4000)) d.findObject(By.text("Later")).click();
     }
 
     /** The app launches and shows its Home page (WebView present). */
@@ -45,11 +49,12 @@ public class SmokeTest {
     @Test public void loadsAWebsite() throws Exception {
         launch();
         // the address box shows the hint "Search or type address"
-        boolean box = d.wait(Until.hasObject(By.textContains("address")), 10000);
+        // the address box is the app's only AutoCompleteTextView (its hint is not "text", so match by class)
+        boolean box = d.wait(Until.hasObject(By.clazz("android.widget.AutoCompleteTextView")), 10000);
         assertTrue("Address box not found", box);
-        d.findObject(By.textContains("address")).click();
+        d.findObject(By.clazz("android.widget.AutoCompleteTextView")).click();
         d.waitForIdle();
-        d.findObject(By.focused(true)).setText("example.com");
+        d.findObject(By.clazz("android.widget.AutoCompleteTextView")).setText("example.com");
         d.pressEnter();
         // example.com always contains this phrase; seeing it proves the page actually loaded over the network
         boolean loaded = d.wait(Until.hasObject(By.textContains("Example Domain")), 20000);

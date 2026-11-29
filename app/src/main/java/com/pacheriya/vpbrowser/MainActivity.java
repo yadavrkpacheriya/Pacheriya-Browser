@@ -128,6 +128,15 @@ public class MainActivity extends Activity {
     private ProgressBar pb;
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
+    private int orientLock;    // 0 = auto, 1 = locked landscape, 2 = locked portrait (player panel "Rotation" button)
+    /** One place that decides the screen rotation. */
+    private void applyOrient() {
+        int o;
+        if (orientLock == 1) o = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        else if (orientLock == 2) o = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+        else o = customView != null ? (wantLand ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR) : ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+        try { setRequestedOrientation(o); } catch (Throwable e) { /* ignore */ }
+    }
     private boolean wantLand;  // user's "Auto landscape" setting, mirrored from the player script
     private SharedPreferences sp;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -303,6 +312,7 @@ public class MainActivity extends Activity {
         sp = getSharedPreferences("vpb", MODE_PRIVATE);
         adblock = sp.getBoolean("adblock", true);
         wantLand = sp.getBoolean("autoland", true);
+        orientLock = sp.getInt("orientlock", 0);
         scripts = sp.getBoolean("scripts", true);
         dark = sp.getBoolean("dark", false);
         saver = sp.getBoolean("saver", false);
@@ -345,6 +355,7 @@ public class MainActivity extends Activity {
         assetLoader = new androidx.webkit.WebViewAssetLoader.Builder().addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)).build();
         buildUi();
         setContentView(root);
+        if (orientLock != 0) applyOrient();   // keep the user's rotation lock from last time
         // Keep the keyboard closed unless the user actually taps the address box (stops it popping on tab change / dialog close).
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
@@ -1106,7 +1117,7 @@ public class MainActivity extends Activity {
                 fsHost.setVisibility(View.VISIBLE);
                 // Auto landscape ON: force landscape so the video fills the screen even when the site's own player won't
                 // rotate and even when the phone's auto-rotate is off. OFF: follow the phone's rotation freely.
-                setRequestedOrientation(wantLand ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+                applyOrient();
                 hideBars(true);
                 refreshBadge();
             }
@@ -1732,7 +1743,7 @@ public class MainActivity extends Activity {
         customView = null;
         if (customCb != null) { try { customCb.onCustomViewHidden(); } catch (Exception e) { /* ignore */ } }
         customCb = null;
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+        applyOrient();
         hideBars(false);
         refreshBadge();
         final Tab zt = cur;
@@ -1831,11 +1842,18 @@ public class MainActivity extends Activity {
         }
         /** The player script reports its "Auto landscape" setting so native fullscreen can FORCE landscape (works for sites whose
          *  own player we can't rotate, e.g. Prime) instead of only following the phone's rotation. */
+        @JavascriptInterface public int orientGet() { return orientLock; }
+        @JavascriptInterface public void orientSet(int m) {
+            if (System.currentTimeMillis() - t.lastTap > 5000) return;   // only from a real touch on the player panel
+            orientLock = (m < 0 || m > 2) ? 0 : m;
+            sp.edit().putInt("orientlock", orientLock).apply();
+            ui.post(new Runnable() { public void run() { applyOrient(); } });
+        }
         @JavascriptInterface public void autoLand(boolean on) {
             wantLand = on;
             sp.edit().putBoolean("autoland", on).apply();
             ui.post(new Runnable() { public void run() {
-                if (customView != null) setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+                applyOrient();
             } });
         }
         @JavascriptInterface public void http(final int id, final String url) {

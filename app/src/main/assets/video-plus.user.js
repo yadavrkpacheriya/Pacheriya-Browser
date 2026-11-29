@@ -666,7 +666,7 @@
     h += '<div><span style="opacity:.7;margin-right:4px">Speed</span>';
     [0.5, 1, 1.25, 1.5, 2, 3, 4].forEach(function (r) { h += '<button data-s="' + r + '" class="' + ((S.rate || 1) === r ? 'on' : '') + '">' + r + 'x</button>'; });
     h += '</div>';
-    h += '<div><button id="vp-loud" class="' + (S.gain > 1 ? 'on' : '') + '">Loud audio (3x)</button><button id="vp-hd" class="' + (S.hdx === true ? 'on' : '') + '">HD boost (sharpen)</button><button id="vp-fl">Fullscreen + landscape</button><button id="vp-asp">Aspect: fit</button><button id="vp-th" class="' + (S.theater ? 'on' : '') + '">Theater dim</button><button id="vp-ge" class="' + (S.gest ? 'on' : '') + '">Swipe gestures</button><button id="vp-bo" class="' + (S.boost !== false ? 'on' : '') + '">Load booster</button><button id="vp-ab" class="' + (S.adblock !== false ? 'on' : '') + '">Block ads</button><button id="vp-af" class="' + (S.autofs ? 'on' : '') + '">Auto fullscreen on play</button><button id="vp-ar" class="' + (S.autorot ? 'on' : '') + '">Auto landscape</button><button id="vp-pip">Mini player (in page)</button><button id="vp-bg">Float over apps (PiP)</button><button id="vp-lp">Loop</button><button id="vp-as" class="' + (S.asub !== false ? 'on' : '') + '">Subtitles always on</button><button id="vp-ai" class="' + (sub ? 'on' : '') + '">Auto English subtitles</button><button id="vp-md">AI model: ' + ({ tiny: 'Fast', base: 'Better', small: 'Best (slow)' }[S.model || 'base']) + '</button><button id="vp-ss">Save subtitles (.srt)</button><button id="vp-srt">Load subtitles (.srt)</button><button id="vp-lc">All apps: Live Caption (subtitles)</button><button id="vp-sa">All apps: Sound Amplifier (loud)</button><button id="vp-x">Close</button></div>';
+    h += '<div><button id="vp-loud" class="' + (S.gain > 1 ? 'on' : '') + '">Loud audio (3x)</button><button id="vp-hd" class="' + (S.hdx === true ? 'on' : '') + '">HD boost (sharpen)</button><button id="vp-fl">Fullscreen + landscape</button><button id="vp-asp">Aspect: fit</button><button id="vp-th" class="' + (S.theater ? 'on' : '') + '">Theater dim</button><button id="vp-ge" class="' + (S.gest ? 'on' : '') + '">Swipe gestures</button><button id="vp-bo" class="' + (S.boost !== false ? 'on' : '') + '">Load booster</button><button id="vp-ab" class="' + (S.adblock !== false ? 'on' : '') + '">Block ads</button><button id="vp-af" class="' + (S.autofs ? 'on' : '') + '">Auto fullscreen on play</button><button id="vp-ar" class="' + (S.autorot ? 'on' : '') + '">Auto landscape</button><button id="vp-ori">Rotation: auto</button><button id="vp-pip">Mini player (in page)</button><button id="vp-bg">Float over apps (PiP)</button><button id="vp-lp">Loop</button><button id="vp-as" class="' + (S.asub !== false ? 'on' : '') + '">Subtitles always on</button><button id="vp-ai" class="' + (sub ? 'on' : '') + '">Auto English subtitles</button><button id="vp-md">AI model: ' + ({ tiny: 'Fast', base: 'Better', small: 'Best (slow)' }[S.model || 'base']) + '</button><button id="vp-ss">Save subtitles (.srt)</button><button id="vp-srt">Load subtitles (.srt)</button><button id="vp-lc">All apps: Live Caption (subtitles)</button><button id="vp-sa">All apps: Sound Amplifier (loud)</button><button id="vp-x">Close</button></div>';
     panel.innerHTML = h; var se = $('#vp-st'); if (se) se.textContent = statText();
     panel.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { Object.assign(S, PRE[b.dataset.p]); applyLook(); build(); panel.classList.add('on'); }; });
     panel.querySelectorAll('[data-sh]').forEach(function (i) { i.oninput = function () { S.shp = parseFloat(i.value); save(); }; });
@@ -707,44 +707,59 @@
     $('#vp-ab').onclick = function () { S.adblock = !(S.adblock !== false); save(); this.classList.toggle('on', S.adblock); say('Ad block ' + (S.adblock ? 'on' : 'off') + ' - reload page'); };
     $('#vp-af').onclick = function () { S.autofs = !S.autofs; save(); this.classList.toggle('on', S.autofs); };
     $('#vp-ar').onclick = function () { S.autorot = !S.autorot; save(); this.classList.toggle('on', S.autorot); try { VPApp.autoLand && VPApp.autoLand(S.autorot); } catch (e) {} };
-    function setFit(v, f) { try { v.style.setProperty('object-fit', f, 'important'); v.style.setProperty('transform', 'none', 'important'); } catch (e) {} }
-    var ASPECTS = [
-      ['fit',     function (v) { setFit(v, 'contain'); }],
-      ['fill',    function (v) { setFit(v, 'cover'); }],
-      ['stretch', function (v) { setFit(v, 'fill'); }],
-      ['16:9',    function (v) { ratio(v, 16/9); }],
-      ['4:3',     function (v) { ratio(v, 4/3); }],
-      ['18:9',    function (v) { ratio(v, 18/9); }],
-      ['20:9',    function (v) { ratio(v, 20/9); }],
-      ['21:9',    function (v) { ratio(v, 21/9); }]
-    ];
-    function ratio(v, want) {
-      // Crop to the chosen ratio: fill the box on the long axis, scale the other axis so the visible frame matches `want`.
-      try { v.style.setProperty('object-fit', 'cover', 'important'); } catch (e) {}
-      var r = v.getBoundingClientRect(); if (!r.width || !r.height) { try { v.style.setProperty('transform', 'none', 'important'); } catch (e) {} return; }
-      var cur = r.width / r.height, sx = 1, sy = 1;
-      // object-fit:cover already fills; we crop toward `want` by shrinking the longer side so the ratio reads clearly.
-      if (want > cur) sy = cur / want; else sx = want / cur;
-      try { v.style.setProperty('transform', 'scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')', 'important'); } catch (e) {}
+    /* Aspect modes. The picture is sized with ONE method that works everywhere: keep the video "contained" in its own
+       element, then scale it against the real screen (fullscreen) or its own box (inside a page).
+       (object-fit alone did nothing on most sites, because their <video> box already has the video's own shape;
+        and the old ratio code measured the already-scaled picture, so it drifted every second.) */
+    var ASPECTS = [['fit', 0], ['fill', 0], ['stretch', 0], ['16:9', 16 / 9], ['4:3', 4 / 3], ['18:9', 2], ['20:9', 20 / 9], ['21:9', 21 / 9]];
+    function applyAspect(v) {
+      try {
+        if (!v || v.tagName !== 'VIDEO' || mini) return;
+        var ew = v.offsetWidth, eh = v.offsetHeight, vw = v.videoWidth, vh = v.videoHeight;
+        if (!ew || !eh || !vw || !vh) return;
+        var fs = !!document.fullscreenElement;
+        var W = fs ? (rot ? innerHeight : innerWidth) : ew, H = fs ? (rot ? innerWidth : innerHeight) : eh;
+        var k = Math.min(ew / vw, eh / vh), cw = vw * k, ch = vh * k;      // the picture as "contain" draws it
+        var name = ASPECTS[(S.aspect || 0) % ASPECTS.length][0], R = ASPECTS[(S.aspect || 0) % ASPECTS.length][1], sx, sy;
+        if (name === 'fit') sx = sy = Math.min(W / cw, H / ch);
+        else if (name === 'fill') sx = sy = Math.max(W / cw, H / ch);
+        else if (name === 'stretch') { sx = W / cw; sy = H / ch; }
+        else { var tw = Math.min(W, H * R), th = tw / R; sx = tw / cw; sy = th / ch; }
+        v.style.setProperty('object-fit', 'contain', 'important');
+        v.style.setProperty('transform-origin', 'center center', 'important');
+        v.style.setProperty('transform', (Math.abs(sx - 1) < 0.004 && Math.abs(sy - 1) < 0.004) ? 'none' : 'scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')', 'important');
+      } catch (e) {}
     }
-    function applyAspect(v) { if (!v) return; try { v.style.setProperty('transform-origin', 'center center', 'important'); ASPECTS[(S.aspect || 0) % ASPECTS.length][1](v); } catch (e) {} }
     window.__vpAspect = applyAspect;
-    // Re-apply the chosen aspect continuously — sites reset <video> styles on play/seek/fullscreen, which is why it "looked the same".
-    // (started once only: this used to add another timer every time the panel was opened)
+    // Re-apply the chosen aspect: sites reset <video> styles on play / seek / fullscreen / rotation.
+    // (started once only; left alone until the Aspect button has been used on this site)
     if (!window.__vpAspTimer) window.__vpAspTimer = setInterval(function () {
       try {
-        if (!S.aspect) return;
+        if (!S.aspect && !S.aspUsed) return;
         var v = (document.fullscreenElement && document.fullscreenElement.tagName === 'VIDEO') ? document.fullscreenElement : target();
         if (v && v.tagName === 'VIDEO') applyAspect(v);
       } catch (e) {}
-    }, 1000);
+    }, 700);
+    /* Rotation lock for the whole browser: auto -> locked landscape -> locked portrait */
+    (function () {
+      var ob = $('#vp-ori'), names = ['Rotation: auto', 'Rotation: LOCKED landscape', 'Rotation: LOCKED portrait'];
+      if (!ob) return;
+      var cur = 0; try { cur = (window.VPApp && VPApp.orientGet) ? VPApp.orientGet() : 0; } catch (e) {}
+      ob.textContent = names[cur] || names[0]; ob.classList.toggle('on', cur > 0);
+      ob.onclick = function () {
+        cur = (cur + 1) % 3;
+        try { VPApp.orientSet(cur); } catch (e) { say('Needs the Video Plus Browser app'); return; }
+        if (cur === 2) unrot();
+        ob.textContent = names[cur]; ob.classList.toggle('on', cur > 0); say(names[cur]);
+      };
+    })();
     $('#vp-asp').onclick = function () {
-      S.aspect = ((S.aspect || 0) + 1) % ASPECTS.length; save();
+      S.aspect = ((S.aspect || 0) + 1) % ASPECTS.length; S.aspUsed = true; save();
       var v = target(); applyAspect(v);
       this.textContent = 'Aspect: ' + ASPECTS[S.aspect][0];
       say('Aspect: ' + ASPECTS[S.aspect][0]);
     };
-    (function () { var b = $('#vp-asp'); if (b) b.textContent = 'Aspect: ' + ASPECTS[(S.aspect || 0) % ASPECTS.length][0]; var v = target(); if (v && S.aspect) applyAspect(v); })();
+    (function () { var b = $('#vp-asp'); if (b) b.textContent = 'Aspect: ' + ASPECTS[(S.aspect || 0) % ASPECTS.length][0]; var v = target(); if (v && (S.aspect || S.aspUsed)) applyAspect(v); })();
     $('#vp-fl').onclick = function () { var v = target(); if (!v) { say('No video found'); return; } var box = playerBox(v), fn = box.requestFullscreen || box.webkitRequestFullscreen || box.mozRequestFullScreen; panel.classList.remove('on'); try { var pr = fn.call(box); if (pr && pr.catch) pr.catch(function () { say('Fullscreen blocked'); }); } catch (e) { say('Fullscreen blocked'); } };
     $('#vp-pip').onclick = function () { var v = target(); panel.classList.remove('on'); if (mini) { miniOff(); return; } if (!v) { say('No video found'); return; } miniOn(v); };
     $('#vp-bg').onclick = function () {
@@ -888,6 +903,7 @@
     rot = false; rotEl = null;
   }
   function lockLand() {
+    try { if (window.VPApp && VPApp.orientGet && VPApp.orientGet() === 2) return; } catch (e) {}   // locked to portrait
     var fe = document.fullscreenElement; if (!fe || fe.tagName === 'VIDEO') return;
     var vid = fe.tagName === 'VIDEO' ? fe : fe.querySelector('video');
     if (vid && vid.videoHeight > vid.videoWidth) return;
@@ -895,7 +911,7 @@
     try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').then(done, done); else done(); } catch (e) { done(); }
   }
   document.addEventListener('fullscreenchange', function () {
-    setTimeout(function () { try { if (window.__vpAspect && S.aspect) window.__vpAspect(target()); } catch (e) {} }, 300);
+    setTimeout(function () { try { if (window.__vpAspect && (S.aspect || S.aspUsed)) window.__vpAspect(target()); } catch (e) {} }, 300);
     var fe = document.fullscreenElement;
     if (fe && fe.tagName !== 'VIDEO') fe.appendChild(root); else document.documentElement.appendChild(root);
     if (fe) { if (S.autorot) lockLand(); }
@@ -963,7 +979,7 @@
   }, true);
   document.addEventListener('play', function (e) { if (e.target instanceof HTMLVideoElement && !isPrev(e.target) && e.target.getBoundingClientRect().width > 200) showBar(e.target, 3000); }, true);
   document.addEventListener('fullscreenchange', function () {
-    setTimeout(function () { try { if (window.__vpAspect && S.aspect) window.__vpAspect(target()); } catch (e) {} }, 300); var v = barV || target(); if (v) setTimeout(function () { showBar(v, 3500); }, 500); });
+    setTimeout(function () { try { if (window.__vpAspect && (S.aspect || S.aspUsed)) window.__vpAspect(target()); } catch (e) {} }, 300); var v = barV || target(); if (v) setTimeout(function () { showBar(v, 3500); }, 500); });
 
   /* ---------- gestures (work even if the site covers the video with its own layers) ---------- */
   var g = null, lastTap = 0, lastX = 0;

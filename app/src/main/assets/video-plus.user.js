@@ -22,6 +22,8 @@
      site) also stops the script's XHR/fetch aborts and ad-CSS — that is the part anti-adblock walls detect. The video
      controls (speed, gestures, fullscreen, subtitles...) are NOT gated on this and always run. */
   if (typeof window.__vpAdblock === 'boolean') S.adblock = window.__vpAdblock;
+  // tell the app our "Auto landscape" setting up front, so native fullscreen forces landscape for players we can't rotate
+  try { if (window.VPApp && VPApp.autoLand) VPApp.autoLand(S.autorot !== false); } catch (e) {}
   /* ---------- built-in ad and popup blocker (light; follows the browser's ad-blocker switch) ---------- */
   if (S.adblock !== false) {
     var HOSTS = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'exoclick.com', 'exosrv.com', 'juicyads.com', 'trafficjunky.net', 'trafficstars.com', 'adsterra.com', 'popads.net', 'propellerads.com', 'popcash.net', 'clickadu.com', 'hilltopads.net', 'adnxs.com', 'taboola.com', 'outbrain.com', 'mgid.com'];
@@ -704,7 +706,7 @@
     $('#vp-bo').onclick = function () { S.boost = !(S.boost !== false); save(); this.classList.toggle('on', S.boost); say('Booster ' + (S.boost ? 'on' : 'off')); };
     $('#vp-ab').onclick = function () { S.adblock = !(S.adblock !== false); save(); this.classList.toggle('on', S.adblock); say('Ad block ' + (S.adblock ? 'on' : 'off') + ' - reload page'); };
     $('#vp-af').onclick = function () { S.autofs = !S.autofs; save(); this.classList.toggle('on', S.autofs); };
-    $('#vp-ar').onclick = function () { S.autorot = !S.autorot; save(); this.classList.toggle('on', S.autorot); };
+    $('#vp-ar').onclick = function () { S.autorot = !S.autorot; save(); this.classList.toggle('on', S.autorot); try { VPApp.autoLand && VPApp.autoLand(S.autorot); } catch (e) {} };
     function setFit(v, f) { try { v.style.setProperty('object-fit', f, 'important'); v.style.setProperty('transform', 'none', 'important'); } catch (e) {} }
     var ASPECTS = [
       ['fit',     function (v) { setFit(v, 'contain'); }],
@@ -992,7 +994,10 @@
     var t = e.touches[0], h = hit(t); if (!h) { g = null; return; }
     /* tall videos in a swipe feed (shorts, reels): the swipe belongs to the site, so gestures stay out of the way */
     if (!document.fullscreenElement && !rot && h.r.height > h.r.width * 1.2 && h.r.height > innerHeight * 0.6) { g = null; return; }
-    g = { v: h.v, r: h.r, x: t.clientX, y: t.clientY, mode: null, t0: h.v.currentTime, vol: h.v.volume, br: S.br, left: (rot ? (t.clientY - h.r.top) < h.r.height / 2 : (t.clientX - h.r.left) < h.r.width / 2), rot: rot, dt: 0, sys: -1,
+    // Only swap the gesture axes when WE css-rotated the page but the device is still physically portrait.
+    // If the device/player is really in landscape (Prime, YouTube, phone turned), coordinates are already correct — no swap.
+    var swap = rot && innerHeight > innerWidth;
+    g = { v: h.v, r: h.r, x: t.clientX, y: t.clientY, mode: null, t0: h.v.currentTime, vol: h.v.volume, br: S.br, left: (swap ? (t.clientY - h.r.top) < h.r.height / 2 : (t.clientX - h.r.left) < h.r.width / 2), rot: swap, dt: 0, sys: -1,
       lock: !!(document.fullscreenElement || rot || (h.r.width > h.r.height * 1.2 && h.r.height >= innerHeight * 0.4)) };
     try { if (window.VPApp && VPApp.getVol) g.sys = VPApp.getVol(); } catch (e) {}
   }, { passive: true, capture: true });

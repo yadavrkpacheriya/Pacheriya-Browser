@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
     private ProgressBar pb;
     private View customView;
     private WebChromeClient.CustomViewCallback customCb;
+    private boolean wantLand;  // user's "Auto landscape" setting, mirrored from the player script
     private SharedPreferences sp;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile long lastPlayTs = 0;
@@ -301,6 +302,7 @@ public class MainActivity extends Activity {
         try { BuildBuild.CODE = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Throwable e) { /* ignore */ }
         sp = getSharedPreferences("vpb", MODE_PRIVATE);
         adblock = sp.getBoolean("adblock", true);
+        wantLand = sp.getBoolean("autoland", true);
         scripts = sp.getBoolean("scripts", true);
         dark = sp.getBoolean("dark", false);
         saver = sp.getBoolean("saver", false);
@@ -1102,8 +1104,9 @@ public class MainActivity extends Activity {
                 fx.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { exitFullscreen(); } });
                 fsHost.addView(fx);
                 fsHost.setVisibility(View.VISIBLE);
-                // Follow the phone fully in fullscreen video: both landscape directions AND portrait, ignoring the rotation lock.
-                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+                // Auto landscape ON: force landscape so the video fills the screen even when the site's own player won't
+                // rotate and even when the phone's auto-rotate is off. OFF: follow the phone's rotation freely.
+                setRequestedOrientation(wantLand ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
                 hideBars(true);
                 refreshBadge();
             }
@@ -1825,6 +1828,15 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void setVol(float f) {
             try { android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE); int mx = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC); am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(0, Math.min(mx, Math.round(f * mx))), 0); } catch (Throwable e) { /* ignore */ }
+        }
+        /** The player script reports its "Auto landscape" setting so native fullscreen can FORCE landscape (works for sites whose
+         *  own player we can't rotate, e.g. Prime) instead of only following the phone's rotation. */
+        @JavascriptInterface public void autoLand(boolean on) {
+            wantLand = on;
+            sp.edit().putBoolean("autoland", on).apply();
+            ui.post(new Runnable() { public void run() {
+                if (customView != null) setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+            } });
         }
         @JavascriptInterface public void http(final int id, final String url) {
             if (!own(t.url) || url == null || !url.startsWith("https://api.mangadex.org/")) return;

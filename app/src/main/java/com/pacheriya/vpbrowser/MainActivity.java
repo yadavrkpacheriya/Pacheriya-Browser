@@ -338,6 +338,8 @@ public class MainActivity extends Activity {
         assetLoader = new androidx.webkit.WebViewAssetLoader.Builder().addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)).build();
         buildUi();
         setContentView(root);
+        // Keep the keyboard closed unless the user actually taps the address box (stops it popping on tab change / dialog close).
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
@@ -541,6 +543,8 @@ public class MainActivity extends Activity {
         dlPanel.addView(dlScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         content = new FrameLayout(this);
+        // A non-text view that can hold focus, so focus never falls to the address box (which would open the keyboard) on tab change.
+        content.setFocusableInTouchMode(true);
         dlOverlay = dlPanel;
         main.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         main.addView(findBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -670,6 +674,13 @@ public class MainActivity extends Activity {
         tabBtn.setText(String.valueOf(tabs.size()));
         pb.setVisibility(View.INVISIBLE);
         refreshBadge();
+        // Changing tab must not pop the keyboard: take focus off the address box and give it to the page, then hide the keyboard.
+        try {
+            urlBox.clearFocus();
+            if (t.swipe != null) { t.swipe.setFocusableInTouchMode(true); t.swipe.requestFocus(); }
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+        } catch (Throwable e) { /* ignore */ }
     }
 
     private void closeTab(Tab t) {

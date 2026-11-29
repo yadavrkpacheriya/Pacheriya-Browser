@@ -39,21 +39,21 @@ function host(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){re
 function notes(){return LS('notes',[]);}
 function noteHit(q){var ns=notes(),ql=q.toLowerCase(),hits=[];ns.forEach(function(n){if(ql.split(/\s+/).some(function(w){return w.length>2&&n.toLowerCase().indexOf(w)>=0}))hits.push(n)});return hits;}
 
-/* DuckDuckGo HTML results, fetched natively (no CORS). Returns [{title,url,snippet}] */
+/* Search results, fetched natively as RAW html (the cleaned text has no links in it - that was why every search
+   ended in "could not reach the web"). DuckDuckGo first, Bing second. Returns [{title,url}] */
+function webraw(url){return new Promise(function(res){ if(!(window.VPApp&&VPApp.webraw)){res('');return;} var id=++webN;webCbs[id]=res;try{VPApp.webraw(id,url)}catch(e){res('')} setTimeout(function(){if(webCbs[id]){delete webCbs[id];res('')}},25000); });}
+function untag(x){var d=document.createElement('textarea');d.innerHTML=String(x||'').replace(/<[^>]+>/g,'');return d.value.trim()}
 function searchWeb(q){
- return webfetch('https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)).then(function(t){
-   var out=[];
-   /* the native fetch returns cleaned text; also try the raw link pattern on the duckduckgo redirect */
-   var re=/uddg=([^&"']+)/g,m,seen={};
-   while((m=re.exec(t))&&out.length<6){try{var u=decodeURIComponent(m[1]);var hh=host(u);if(u.indexOf('http')===0&&!seen[u]&&!/duckduckgo/.test(hh)){seen[u]=1;out.push({url:u,title:hh})}}catch(e){}}
-   if(!out.length){ /* fallback: Bing */
-     return webfetch('https://www.bing.com/search?q='+encodeURIComponent(q)).then(function(t2){
-       var r2=/href="(https?:\/\/[^"]+)"/g,mm,o2=[],s2={};
-       while((mm=r2.exec(t2))&&o2.length<6){var u=mm[1],hh=host(u);if(!s2[u]&&!/bing\.com|microsoft/.test(hh)){s2[u]=1;o2.push({url:u,title:hh})}}
-       return o2;
-     });
-   }
-   return out;
+ return webraw('https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)).then(function(t){
+   var out=[],seen={},m;
+   var re=/<a[^>]+href="[^"]*[?&]uddg=([^&"]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/g;
+   while((m=re.exec(t))&&out.length<6){try{var u=decodeURIComponent(m[1]),hh=host(u);if(u.indexOf('http')===0&&!seen[u]&&!/duckduckgo/.test(hh)){seen[u]=1;out.push({url:u,title:untag(m[2])||hh})}}catch(e){}}
+   if(out.length)return out;
+   return webraw('https://www.bing.com/search?q='+encodeURIComponent(q)).then(function(t2){
+     var r2=/<h2[^>]*>\s*<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g,mm,o2=[],s2={};
+     while((mm=r2.exec(t2))&&o2.length<6){var u=mm[1].replace(/&amp;/g,'&'),hh=host(u);if(!s2[u]&&!/bing\.com|microsoft\.com/.test(hh)){s2[u]=1;o2.push({url:u,title:untag(mm[2])||hh})}}
+     return o2;
+   });
  });
 }
 
@@ -64,7 +64,7 @@ function answer(q){
  var b=bubble('ai','<span class="dots">Searching the web</span>');
  searchWeb(q).then(function(res){
    if(!res||!res.length){b.innerHTML=intro+(intro?'':'')+'I could not reach the web just now. Check your connection, or try rewording. '+(nh.length?'':'');feed.scrollTop=feed.scrollHeight;return;}
-   res=rankDomains(res.map(function(r){return r.url})).slice(0,4).map(function(u){return {url:u,title:host(u)}});
+   var tmap={};res.forEach(function(r){tmap[r.url]=r.title});res=rankDomains(res.map(function(r){return r.url})).slice(0,4).map(function(u){return {url:u,title:tmap[u]||host(u)}});
    /* read the top result to pull a short answer */
    webfetch(res[0].url).then(function(page){
      var summary='';

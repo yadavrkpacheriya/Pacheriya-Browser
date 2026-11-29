@@ -11,7 +11,10 @@ import java.util.zip.GZIPInputStream;
 final class Assistant {
     private Assistant() {}
 
-    static String fetch(String url) {
+    static String fetch(String url) { return fetch(url, false); }
+
+    /** raw = true returns the page's HTML untouched (needed to read the links out of a search-results page). */
+    static String fetch(String url, boolean raw) {
         try {
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             h.setInstanceFollowRedirects(true);
@@ -32,6 +35,7 @@ final class Assistant {
             while ((n = br.read(buf)) > 0) { sb.append(buf, 0, n); total += n; if (total > 1500000) break; }
             String ct = h.getContentType();
             if (ct != null && ct.contains("json")) return sb.toString();
+            if (raw) { String r = sb.toString(); return r.length() > 400000 ? r.substring(0, 400000) : r; }
             return clean(sb.toString());
         } catch (Throwable e) { return ""; }
     }

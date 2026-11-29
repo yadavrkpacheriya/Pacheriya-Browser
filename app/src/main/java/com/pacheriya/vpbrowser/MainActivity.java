@@ -2167,14 +2167,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String diag() { return (own(t.url)) ? Diag.report() : ""; }
         @JavascriptInterface public void diagClear() { if (own(t.url)) Diag.clear(); }
         @JavascriptInterface public void diagCopy(String txt) { if (!own(t.url)) return; try { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", txt)); toast("Diagnostics copied - paste it to Claude"); } catch (Throwable e) { toast("Could not copy"); } }
-        @JavascriptInterface public void webfetch(final int id, final String url) {
+        @JavascriptInterface public void webfetch(final int id, final String url) { webget(id, url, false); }
+        /** Same, but returns the raw HTML: the Assistant needs the links of a search-results page (the cleaned text has none). */
+        @JavascriptInterface public void webraw(final int id, final String url) { webget(id, url, true); }
+        private void webget(final int id, final String url, final boolean raw) {
             if (!own(t.url) || url == null) return;
             Diag.bump("assistant_searches");
             final WebView wv = t.wv;
             new Thread(new Runnable() {
                 public void run() {
                     String out = "";
-                    try { out = Assistant.fetch(url); } catch (Throwable e) { out = ""; }
+                    try { out = Assistant.fetch(url, raw); } catch (Throwable e) { out = ""; }
                     final String fo = out == null ? "" : out;
                     ui.post(new Runnable() { public void run() { try { wv.evaluateJavascript("window.__vpWeb&&window.__vpWeb(" + id + "," + org.json.JSONObject.quote(fo) + ")", null); } catch (Exception e) { /* ignore */ } } });
                 }

@@ -281,3 +281,56 @@
     }, 400);
   }
 })();
+
+/* ---- Google Lens results: "Videos only" filter (with a switch to show everything) ----
+   Lens has no videos-only tab, so on its results page the browser hides the result cards that do not look like a
+   video page (video sites, or a title that says video / watch / episode / a running time). One tap shows everything. */
+(function () {
+  try {
+    if (window !== window.top || window.__vpLensF) return;
+    if (!/(^|\.)google\.[a-z.]+$/.test(location.hostname) || location.pathname.indexOf('/search') !== 0) return;
+    window.__vpLensF = 1;
+    var only = true; try { only = localStorage.getItem('vpLensAll') !== '1'; } catch (e) {}
+    var VHOST = /(youtube\.|youtu\.be|dailymotion|vimeo|tiktok|instagram|facebook\.com|fb\.watch|twitter\.com|(^|\.)x\.com|bilibili|twitch|rumble|odysee|hotstar|netflix|primevideo|mxplayer|zee5|sonyliv|jiocinema|imdb\.com|tube|video|vid|porn|xnxx|xhamster|spankbang|stream|watch|movie|film|cinema|anime|drama|serial|episode|(^|\.)tv\.|\.tv$)/i;
+    var VTEXT = /(video|watch|episode|full movie|movie|trailer|clip|scene|season|\bep\.? ?\d|\b\d{1,2}:\d{2}\b|\bHD\b|1080p|720p)/i;
+    var chip, timer, busy = false;
+    function isLens() {
+      var t = document.body ? document.body.innerText.slice(0, 4000) : '';
+      return /Visual matches|Exact matches/i.test(t);
+    }
+    function ext(a) { try { var h = new URL(a.href, location.href).hostname; return /^https?:/.test(a.href) && !/(^|\.)google\.|gstatic|googleusercontent/.test(h) ? h : ''; } catch (e) { return ''; } }
+    function run() {
+      if (busy || !document.body) return; busy = true;
+      try {
+        if (!isLens()) { if (chip) chip.style.display = 'none'; return; }
+        var as = [].filter.call(document.querySelectorAll('a[href]'), function (a) { return !!ext(a); });
+        var cards = [], seen = [];
+        as.forEach(function (a) {
+          var el = a;
+          while (el.parentElement && el.parentElement !== document.body) {
+            var p = el.parentElement, hrefs = {}, n = 0;
+            for (var i = 0; i < as.length; i++) if (p.contains(as[i]) && !hrefs[as[i].href]) { hrefs[as[i].href] = 1; n++; }
+            if (n > 1) break; el = p;
+          }
+          if (seen.indexOf(el) >= 0) return; seen.push(el);
+          var vid = VHOST.test(ext(a)) || VTEXT.test((el.innerText || '') + ' ' + a.href);
+          cards.push([el, vid]);
+        });
+        var nv = cards.filter(function (c) { return c[1]; }).length;
+        cards.forEach(function (c) { c[0].style.display = (only && nv > 0 && !c[1]) ? 'none' : ''; });
+        if (!chip) {
+          chip = document.createElement('button');
+          chip.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:74px;z-index:2147483646;background:#E2B33C;color:#1a1405;border:0;border-radius:22px;padding:11px 18px;font:600 14px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)';
+          chip.onclick = function () { only = !only; try { localStorage.setItem('vpLensAll', only ? '0' : '1'); } catch (e) {} run(); };
+          document.body.appendChild(chip);
+        }
+        chip.style.display = cards.length ? '' : 'none';
+        chip.textContent = only ? (nv > 0 ? '🎬 Videos only (' + nv + ') · tap to show everything' : 'No video results here · showing everything')
+                                : 'Showing everything · tap for videos only';
+      } catch (e) {} finally { busy = false; }
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(run, 700); }
+    var start = function () { later(); try { new MutationObserver(function (m) { if (chip && m.length === 1 && m[0].target === chip) return; later(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {} };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  } catch (e) {}
+})();

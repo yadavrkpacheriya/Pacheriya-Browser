@@ -100,7 +100,7 @@ function lensDirect(blob){
 function clearBig(){var b=document.getElementById('big');if(b)b.innerHTML=''}
 function showBig(){
  var box=document.getElementById('big');if(!box||!bestBlob)return;
- box.innerHTML='<div class="fr" style="border:2px solid #E2B33C;text-align:center"><img style="max-width:100%;max-height:230px;border-radius:10px;display:block;margin:0 auto 10px"><button class="b best" id="bigs" style="width:100%;font-size:18px;padding:16px">\uD83D\uDD0D Search</button><div id="bigm" style="font-size:12.5px;color:#9a7bff;margin-top:8px"></div></div>';
+ box.innerHTML='<div class="fr" style="border:2px solid #E2B33C;text-align:center"><img style="max-width:100%;max-height:230px;border-radius:10px;display:block;margin:0 auto 10px"><button class="b best" id="bigs" style="width:100%;font-size:18px;padding:16px">\uD83D\uDD0D Search</button><div id="bigm" style="font-size:12.5px;color:#9a7bff;margin-top:8px"></div><div id="bigf"></div><div id="biga"></div></div>';
  try{box.querySelector('img').src=URL.createObjectURL(bestBlob)}catch(e){}
  var m=document.getElementById('bigm');
  document.getElementById('bigs').onclick=function(){
@@ -114,6 +114,27 @@ function showBig(){
    else m.textContent='Could not send the picture on this network. Check the internet and tap Search again.';
   });
  };
+ /* every moment of the clip, one tap each: a search engine takes ONE picture per search, so this is how the whole clip gets covered */
+ if(frames.length>1){
+  var bf=document.getElementById('bigf');
+  bf.innerHTML='<div style="font-size:12.5px;color:#9aa;margin:12px 0 6px;text-align:left">Not the right result? Search another moment of the clip:</div><div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px"></div>';
+  var strip=bf.lastChild;
+  frames.slice(0,8).forEach(function(fr){var im=document.createElement('img');im.style.cssText='height:74px;border-radius:8px;flex:0 0 auto;border:2px solid #333';
+   try{im.src=URL.createObjectURL(fr.b)}catch(e){}
+   im.onclick=function(){bestBlob=fr.b;try{box.querySelector('img').src=im.src}catch(e){}document.getElementById('bigs').click()};
+   strip.appendChild(im)});
+ }
+ /* the SOUND of the clip: write out what is said and open a video search for those lines */
+ if(clipSrc){
+  var ba=document.getElementById('biga');
+  ba.innerHTML='<button class="b p" id="bigd" style="width:100%;margin-top:12px;padding:13px">\uD83C\uDFA7 Search by what is said in the clip</button>';
+  document.getElementById('bigd').onclick=function(){
+   if(!document.getElementById('dlggo')){try{dlgCard()}catch(e){}}
+   window.__dlgAuto=true;
+   var iv=setInterval(function(){var d=document.getElementById('dlgst');if(d)m.textContent=d.textContent;if(!DLG||!DLG.busy)clearInterval(iv)},400);
+   try{dlgRun()}catch(e){m.textContent='Could not start listening.'}
+  };
+ }
  try{box.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
 }
 function card(blob){
@@ -335,6 +356,9 @@ function dlgShow(){
  var top=lines.slice(0,6);
  AI.said=top;try{aiCard()}catch(e){}
  stEl.textContent='Heard these lines — tap one to search for the scene:';
+ if(window.__dlgAuto){window.__dlgAuto=false;var cl=function(l){return '"'+l.replace(/["“”]/g,'').replace(/[.!?।]+$/,'')+'"'};
+  stEl.textContent='Heard: '+top[0]+' — opening video results…';
+  setTimeout(function(){location.href='https://www.google.com/search?tbm=vid&q='+encodeURIComponent(cl(top[0]))},900);}
  row.innerHTML='';
  function q1(l){return '"'+l.replace(/["“”]/g,'').replace(/[.!?।]+$/,'')+'"'}
  top.forEach(function(l){var b=document.createElement('button');b.className='b p';b.style.cssText='text-align:left;white-space:normal';b.textContent='“'+l+'”';

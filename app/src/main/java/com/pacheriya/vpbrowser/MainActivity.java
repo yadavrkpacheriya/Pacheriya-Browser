@@ -940,8 +940,10 @@ public class MainActivity extends Activity {
                             || (t.pageHost != null && isAuthHost(t.pageHost.toLowerCase()))
                             || (dest != null && (dest.endsWith(".cloudflareaccess.com") || dest.contains("oauth") || dest.contains("/sso") || dest.contains("saml")));
                         // Block only when it's an ad/sketchy host, OR a cross-site jump that is NOT a login hop and had no real tap.
-                        // A navigation the user started (tap / address bar) may be followed by its own server redirects for a few seconds.
-                        boolean chain = r.isRedirect() && System.currentTimeMillis() < t.navOkUntil;
+                        // A navigation the user started (tap / address bar) may be followed by its own site hops for a few seconds
+                        // (age check, geo/consent gate, country mirror). Don't require Android to flag it as a "redirect" — many
+                        // of these come through as fresh top-level loads. Ad/sketchy hosts are still handled by adHost/sketchy below.
+                        boolean chain = System.currentTimeMillis() < t.navOkUntil;
                         if (recentTap) t.navOkUntil = System.currentTimeMillis() + 8000;
                         // A throwaway-TLD host only counts against a jump to ANOTHER site: browsing inside a .top/.fun site is normal.
                         boolean block = (adHost && !recentTap) || (crossSite && (sketchy || !authHop) && !recentTap && !chain);

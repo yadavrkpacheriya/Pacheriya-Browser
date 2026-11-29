@@ -313,6 +313,7 @@ public class MainActivity extends Activity {
         adblock = sp.getBoolean("adblock", true);
         wantLand = sp.getBoolean("autoland", true);
         orientLock = sp.getInt("orientlock", 0);
+        AutoQuality.manual = sp.getInt("vq", 0);
         scripts = sp.getBoolean("scripts", true);
         dark = sp.getBoolean("dark", false);
         saver = sp.getBoolean("saver", false);
@@ -908,7 +909,7 @@ public class MainActivity extends Activity {
                     WebResourceResponse q = AutoQuality.handle(MainActivity.this, r, saver);
                     if (q != null) {
                         final String info = AutoQuality.lastInfo;
-                        if (!info.equals(before) && !info.isEmpty()) ui.post(new Runnable() { public void run() { toast("Auto quality: " + info); } });
+                        if (!info.equals(before) && !info.isEmpty()) ui.post(new Runnable() { public void run() { toast("Quality: " + info); } });
                         ui.post(new Runnable() { public void run() { addMedia(t, u); } });
                         return q;
                     }
@@ -1842,6 +1843,14 @@ public class MainActivity extends Activity {
         }
         /** The player script reports its "Auto landscape" setting so native fullscreen can FORCE landscape (works for sites whose
          *  own player we can't rotate, e.g. Prime) instead of only following the phone's rotation. */
+        /** Video quality for every site's HLS stream: 0 auto, 360, 480, 720, 1080, 100000 best. */
+        @JavascriptInterface public int qualityGet() { return AutoQuality.manual; }
+        @JavascriptInterface public void qualitySet(int q) {
+            if (System.currentTimeMillis() - t.lastTap > 5000) return;   // only from a real touch on the player panel
+            if (q != 0 && q != 360 && q != 480 && q != 720 && q != 1080 && q != 100000) q = 0;
+            AutoQuality.manual = q;
+            sp.edit().putInt("vq", q).apply();
+        }
         @JavascriptInterface public int orientGet() { return orientLock; }
         @JavascriptInterface public void orientSet(int m) {
             if (System.currentTimeMillis() - t.lastTap > 5000) return;   // only from a real touch on the player panel

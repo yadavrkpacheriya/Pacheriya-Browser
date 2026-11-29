@@ -23,6 +23,45 @@ final class AutoQuality {
     private AutoQuality() {}
 
     static volatile String lastInfo = "";
+    /** Quality chosen by the user in the player panel: 0 = automatic (by network speed), 360 / 480 / 720 / 1080, 100000 = best. */
+    static volatile int manual = 0;
+
+    /** Keep exactly ONE quality: the highest one that is not above `want` (or the lowest there is), so the site's player cannot drift. */
+    static String pick(String body, int want) {
+        String[] ln = body.split("\r?\n", -1);
+        int best = -1, bestH = -1, bestBw = -1, minIdx = -1, minH = Integer.MAX_VALUE, total = 0;
+        for (int i = 0; i < ln.length; i++) {
+            if (!ln[i].startsWith("#EXT-X-STREAM-INF")) continue;
+            total++;
+            int h = height(ln[i]), bw = attr(ln[i], "BANDWIDTH");
+            if (h < 0) h = bw / 3000;
+            if (h < minH) { minH = h; minIdx = i; }
+            if (h <= want + 8 && (h > bestH || (h == bestH && bw > bestBw))) { best = i; bestH = h; bestBw = bw; }
+        }
+        if (total < 2) return body;
+        if (best < 0) { best = minIdx; bestH = minH; }
+        Set<Integer> drop = new HashSet<>();
+        for (int i = 0; i < ln.length; i++) {
+            String l = ln[i];
+            if (l.startsWith("#EXT-X-STREAM-INF") && i != best) {
+                int j = i + 1;
+                while (j < ln.length && (ln[j].startsWith("#") || ln[j].trim().isEmpty())) j++;
+                for (int k = i; k <= j && k < ln.length; k++) drop.add(k);
+            } else if (l.startsWith("#EXT-X-I-FRAME-STREAM-INF")) {
+                int h = height(l);
+                if (h >= 0 && h != bestH) drop.add(i);
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ln.length; i++) {
+            if (drop.contains(i)) continue;
+            sb.append(ln[i]);
+            if (i < ln.length - 1) sb.append('\n');
+        }
+        lastPicked = bestH;
+        return sb.toString();
+    }
+    private static volatile int lastPicked = -1;
     private static volatile double mbps = -1;
     private static volatile long at = 0;
     private static final Set<String> plain = new HashSet<>();
@@ -196,8 +235,14 @@ final class AutoQuality {
             if (moved) body = absolutize(body, fin);
             double m = speed(c);
             int cap = capHeight(m, saver);
-            String out = trim(body, cap);
-            lastInfo = (cap >= 100000 ? "Best quality" : cap + "p max") + " (" + Math.round(m) + " Mbps)";
+            String out;
+            if (manual > 0) {
+                out = pick(body, manual);
+                lastInfo = (lastPicked > 0 ? lastPicked + "p" : "one quality") + " (your choice: " + (manual >= 100000 ? "best" : manual + "p") + ")";
+            } else {
+                out = trim(body, cap);
+                lastInfo = (cap >= 100000 ? "Best quality" : cap + "p max") + " (" + Math.round(m) + " Mbps)";
+            }
             Map<String, String> hd = new HashMap<>();
             hd.put("Access-Control-Allow-Origin", origin != null ? origin : "*");
             if (origin != null) hd.put("Access-Control-Allow-Credentials", "true");

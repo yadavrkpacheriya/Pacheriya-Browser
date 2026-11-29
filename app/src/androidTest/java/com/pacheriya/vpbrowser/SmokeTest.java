@@ -63,6 +63,8 @@ public class SmokeTest {
             d.wait(Until.hasObject(By.pkg(PKG).clazz(BOX)), 10000);
             dismissSystemDialogs();
         }
+        UiObject2 home = d.findObject(By.text("\u2302"));
+        if (home != null) { home.click(); d.waitForIdle(); }
     }
 
     @Test public void appLaunches() {
@@ -137,6 +139,8 @@ public class SmokeTest {
         UiObject2 goBtn = d.findObject(By.text("➜"));
         if (goBtn != null) goBtn.click();
         assertTrue("Manga page did not open (no chapter filter)" + screen(), see("Any chapters", 30000));
+        UiObject2 safe = d.findObject(By.textContains("Keep safe content"));   // first-run age question
+        if (safe != null) { safe.click(); d.waitForIdle(); }
     }
 
     @Test public void assistantSearchesTheWeb() {
@@ -166,7 +170,8 @@ public class SmokeTest {
         openManga();
         UiObject2 q = d.findObject(By.clazz("android.widget.EditText"));
         assertNotNull("Manga search box not found" + screen(), q);
-        q.setText("one piece"); d.pressEnter();
+        q.setText("one piece");
+        UiObject2 goB = d.findObject(By.text("Go")); if (goB != null) goB.click(); else d.pressEnter();
         assertTrue("Manga search gave no 'One Piece' result" + screen(), see("One Piece", 45000));
         assertTrue("No chapter counts on the cards" + screen(), d.wait(Until.hasObject(By.text(java.util.regex.Pattern.compile("\\d+ ch"))), 60000));
     }
@@ -228,8 +233,8 @@ public class SmokeTest {
     }
 
     @Test public void videoPanelHasWorkingControls() {
-        launch(); go("www.w3.org/2010/05/video/mediaevents.html");
-        assertTrue("Video test page did not load" + screen(), see("HTML5", 60000));
+        launch(); go("commons.m.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm");
+        assertTrue("Video test page did not load" + screen(), see("Big Buck Bunny", 60000));
         assertTrue("Video Plus button (clapper) did not appear on a page with a video" + screen(), d.wait(Until.hasObject(By.text("🎬")), 20000));
         d.findObject(By.text("🎬")).click();
         assertTrue("Panel has no Speed row" + screen(), see("1.5x", 8000));

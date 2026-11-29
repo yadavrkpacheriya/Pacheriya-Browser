@@ -80,11 +80,24 @@ public class SmokeTest {
         assertTrue("example.com did not load" + screen(), d.wait(Until.hasObject(By.textContains("Example Domain")), 45000));
     }
 
-    /** The Home page is drawn and the Video finder opens from it. */
+    /** The Home page is drawn, and the Video finder opens from its "Search type" list. */
     @Test public void homeAndFinderOpen() {
         launch();
-        assertTrue("Home page did not draw" + screen(), d.wait(Until.hasObject(By.textContains("Video finder")), 30000));
-        d.findObject(By.textContains("Video finder")).click();
+        assertTrue("Home page did not draw" + screen(), d.wait(Until.hasObject(By.textContains("Assistant")), 30000));
+        UiObject2 sel = d.findObject(By.text("Search type"));
+        if (sel == null) sel = d.findObject(By.desc("Search type"));
+        assertNotNull("Search type list not found" + screen(), sel);
+        sel.click();
+        assertTrue("Search type list did not open" + screen(), d.wait(Until.hasObject(By.text("Video finder")), 15000));
+        d.findObject(By.text("Video finder")).click();
         assertTrue("Video finder did not open" + screen(), d.wait(Until.hasObject(By.textContains("Choose a clip")), 30000));
+    }
+
+    /** The Assistant page opens from Home (its web search itself needs the internet and is checked on the phone). */
+    @Test public void assistantOpens() {
+        launch();
+        assertTrue("Home page did not draw" + screen(), d.wait(Until.hasObject(By.textContains("Assistant")), 30000));
+        d.findObject(By.textContains("Assistant")).click();
+        assertTrue("Assistant page did not open" + screen(), d.wait(Until.gone(By.textContains("pick a site")), 20000));
     }
 }

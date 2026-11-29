@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
         long lastTap;     // when the user last physically touched this page (any touch)
         long lastRealTap; // when the user last tapped a GENUINE link/button (set by the page script) — authorizes a redirect
         String pageHost;  // host of the page the user actually navigated to
+        boolean adOff;    // ad blocker turned off for THIS site only (anti-adblock walls)
         boolean opened;   // this tab was opened by a page (window.open), not by the user
         boolean firstNav = true; // still waiting for this tab's first navigation
         String altScheme;
@@ -873,8 +874,8 @@ public class MainActivity extends Activity {
                     }
                     return assetLoader.shouldInterceptRequest(r.getUrl());
                 }
-                if (!r.isForMainFrame() && t.url != null && !(adblock && AdBlock.blocked(u))) noteOrigin(t.url, u);
-                if (adblock && AdBlock.blocked(u)) {
+                if (!r.isForMainFrame() && t.url != null && !(ab(t) && AdBlock.blocked(u))) noteOrigin(t.url, u);
+                if (ab(t) && AdBlock.blocked(u)) {
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
                 if (saver && !r.isForMainFrame()) {
@@ -919,7 +920,7 @@ public class MainActivity extends Activity {
                 // (idle redirects, refresh redirects, tap-hijack pop-unders). Only when the blocker is on.
                 boolean ownPage = t.url != null && t.url.startsWith("file:///android_asset/");   // the app's own home / manga / finder pages are trusted
                 if (ownPage && r.isForMainFrame()) t.navOkUntil = System.currentTimeMillis() + 8000;
-                if (adblock && !ownPage && r.isForMainFrame() && ("http".equals(sc) || "https".equals(sc))) {
+                if (ab(t) && !ownPage && r.isForMainFrame() && ("http".equals(sc) || "https".equals(sc))) {
                     try {
                         String full = r.getUrl().toString();
                         String dest = r.getUrl().getHost();
@@ -971,6 +972,7 @@ public class MainActivity extends Activity {
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
                 if (u != null && !u.startsWith("http")) t.pageHost = null;   // own page / file: no "previous site" for the redirect guard
+                try { t.adOff = adAllowed(Uri.parse(u).getHost()); } catch (Throwable e) { t.adOff = false; }   // per-site ad-blocker allowance
                 t.loadStart = System.currentTimeMillis();
                 // Present a clean Chrome UA on sign-in hosts so Google/Microsoft accept the in-app WebView (no other browser needed).
                 try {
@@ -983,7 +985,7 @@ public class MainActivity extends Activity {
                     if (!want.equals(v.getSettings().getUserAgentString())) v.getSettings().setUserAgentString(want);
                 } catch (Throwable ig) {}
                 // A pop-under tab whose first page is an ad / throwaway host: close it on sight.
-                if (adblock && t.opened && t.firstNav && u != null && u.startsWith("http") && (AdBlock.blocked(u) || AdBlock.sketchyHost(u))) {
+                if (ab(t) && t.opened && t.firstNav && u != null && u.startsWith("http") && (AdBlock.blocked(u) || AdBlock.sketchyHost(u))) {
                     final Tab dead = t;
                     Diag.bump("popups_blocked");
                     try { v.stopLoading(); } catch (Throwable ig) {}
@@ -1105,7 +1107,7 @@ public class MainActivity extends Activity {
             @Override public void onHideCustomView() { exitFullscreen(); }
 
             @Override public boolean onCreateWindow(WebView v, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                if (adblock) {
+                if (ab(t)) {
                     // Pop-under / new-tab ad: a hijacked tap still reports a "gesture", so also require that the user
                     // really touched THIS page in the last ~1.2s AND that the opener wasn't itself an ad frame.
                     long since = System.currentTimeMillis() - t.lastRealTap;
@@ -1604,7 +1606,8 @@ public class MainActivity extends Activity {
             "⭐ Set as default browser",
             "▶ Autoplay videos: " + (sp.getBoolean("autoplay", false) ? "ON" : "off (wait for tap)"),
             "Check for update",
-            "Clear browsing data"
+            "Clear browsing data",
+            (curHostAllowsAds() ? "🚫 Block ads on this site again" : "▶ Allow ads on this site (for sites that demand it)")
         };
         new AlertDialog.Builder(this).setTitle("Settings")
             .setItems(items, new DialogInterface.OnClickListener() {
@@ -1668,6 +1671,9 @@ public class MainActivity extends Activity {
                             cur.wv.clearCache(true);
                             toast("History, cookies and cache cleared");
                             break;
+                        case 15:
+                            toggleAdsThisSite();
+                            return;
                     }
                     showSettings();
                 }
@@ -2434,6 +2440,30 @@ public class MainActivity extends Activity {
         cur.lastTap = System.currentTimeMillis(); cur.pageHost = null; // user-initiated: accept the destination
         cur.navOkUntil = System.currentTimeMillis() + 8000;
         cur.wv.loadUrl(upgrade(cur, url));
+    }
+
+    /** True when the ad blocker should run for this tab (global switch on AND this site is not on the per-site allow list). */
+    private boolean ab(Tab t) { return adblock && (t == null || !t.adOff); }
+    private boolean curHostAllowsAds() { return cur != null && adAllowed(hostOf(cur.url)); }
+    /** Toggle the current site on/off the ad-blocker allow list. */
+    private void toggleAdsThisSite() {
+        if (cur == null || cur.url == null) return;
+        String r = reg(hostOf(cur.url));
+        if (r == null || r.isEmpty()) { toast("Open a website first"); return; }
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        for (String s : sp.getString("ad_allow", "").split(",")) if (!s.isEmpty()) set.add(s);
+        if (set.contains(r)) { set.remove(r); toast("Ad blocker ON again for " + r); }
+        else { set.add(r); toast("Ads allowed on " + r + " (so its video plays)"); }
+        sp.edit().putString("ad_allow", android.text.TextUtils.join(",", set)).apply();
+        if (cur != null) cur.wv.reload();
+    }
+    /** Is this host on the user's "allow ads on this site" list? */
+    private boolean adAllowed(String host) {
+        if (host == null) return false;
+        String set = sp.getString("ad_allow", "");
+        String r = reg(host);
+        for (String s : set.split(",")) if (!s.isEmpty() && (s.equals(r) || s.equals(host))) return true;
+        return false;
     }
 
     /** Registrable host (last two labels) so sub.site.com and site.com count as the same site for the redirect guard. */

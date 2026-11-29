@@ -1,5 +1,39 @@
 (function () {
   if (window.__vpCore) return; window.__vpCore = 1;
+  /* ---- anti "disable your ad blocker" wall ----
+     Keep blocking the real ads, but make the detector think ads loaded, so the video still plays.
+     This fakes the signals sites test (bait element size, detector flags, FuckAdBlock/BlockAdBlock) and
+     hides the common "please disable your ad blocker" overlay — it does NOT let ads through. */
+  try {
+    window.canRunAds = true; window.canShowAds = true; window.isAdBlockActive = false;
+    window.adsBlocked = false; window.adblock = false; window.adblockDetected = false;
+    window.google_ad_status = 1;
+    function FakeAB(){}
+    FakeAB.prototype.onDetected=function(){return this};
+    FakeAB.prototype.onNotDetected=function(c){try{if(typeof c==='function')c()}catch(e){}return this};
+    FakeAB.prototype.on=function(d,c){if(!d){try{if(typeof c==='function')c()}catch(e){}}return this};
+    FakeAB.prototype.check=function(){return this};
+    FakeAB.prototype.setOption=function(){return this};
+    try { window.FuckAdBlock = window.BlockAdBlock = FakeAB; window.fuckAdBlock = window.blockAdBlock = new FakeAB(); } catch(e){}
+    /* Bait elements (class/id with "ad", "sponsor"...) are measured by detectors; give them a real size so they look "shown". */
+    var patch = function () {
+      try {
+        var sel = '[class*="ad-"],[class*="-ad"],[class*="ads"],[id*="ad-"],[id*="-ad"],[class*="sponsor"],.adsbox,.ad-banner,#ad,ins.adsbygoogle';
+        document.querySelectorAll(sel).forEach(function (el) {
+          try {
+            var r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) {
+              Object.defineProperty(el, 'offsetHeight', { get: function () { return 20; }, configurable: true });
+              Object.defineProperty(el, 'offsetWidth',  { get: function () { return 100; }, configurable: true });
+              Object.defineProperty(el, 'clientHeight', { get: function () { return 20; }, configurable: true });
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+    };
+    document.addEventListener('DOMContentLoaded', patch);
+    var pt = setInterval(patch, 1500); setTimeout(function(){ clearInterval(pt); }, 20000);
+  } catch (e) {}
   /* 0. speed: warm connections to the sites this page used last time, and prefetch a link when it is touched */
   try {
     if (window === window.top) {

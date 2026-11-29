@@ -20,13 +20,16 @@ p{color:#aaa;font-size:13.5px;line-height:1.45}
 .tag{font-size:12px;color:#8a7;}
 </style></head><body>
 <h2>Find the full video</h2>
-<p>Pick the clip (10-30 seconds). The app reads any name on screen, picks the clearest frame, and searches automatically to find the movie or the full video. If the first search finds nothing, tap “search another engine” or “try a different frame” below.</p>
+<p>1. Choose a clip or a photo. &nbsp; 2. Tap <b>Search</b>. The results open by themselves.</p>
 <label class="pick">Choose a clip or a photo &amp; find it<input id="f" type="file" accept="video/*,image/*" style="display:none"></label>
+<div id="big"></div>
+<div id="st"></div>
 <div class="mem" style="margin:10px 0">
 <b>Or paste a video link</b> (Instagram, Twitter/X, TikTok, Facebook, a direct .mp4…):
 <div class="find" style="margin:8px 0 0"><input id="lk" placeholder="paste the video/reel link" autocomplete="off"><button id="lkb">Find</button></div>
 <div style="font-size:12px;color:#889;margin-top:6px">Instagram/TikTok links only work if the post is public. If it can't read the link, open the post, play the video, then use “Choose the clip”.</div>
 </div>
+<details id="more" style="margin-top:12px"><summary style="color:#E2B33C;font-size:14px;padding:10px 4px">More ways to search (other frames, dialogue, on-screen text, AI, name, where to watch)</summary>
 <div id="again"></div>
 <div id="clues"></div>
 <div class="mem" style="margin-top:10px">
@@ -34,7 +37,7 @@ p{color:#aaa;font-size:13.5px;line-height:1.45}
 <div class="find" style="margin:8px 0 0"><input id="ac" placeholder="actor name, a line of dialogue, scene..." autocomplete="off"><button id="acb">Find</button></div>
 <div id="acr" class="row" style="margin-top:8px"></div>
 </div>
-<div id="st"></div><div id="nameh"></div><div id="mem"></div><div id="out"></div>
+<div id="nameh"></div><div id="mem"></div><div id="out"></div>
 
 <hr class="hr">
 <h2>Where can I watch it?</h2>
@@ -44,6 +47,7 @@ p{color:#aaa;font-size:13.5px;line-height:1.45}
 <p style="margin-top:14px">Or search any other site yourself — type its address (e.g. einthusan.tv) and it opens that site's own search for the title. Sites you add are remembered.</p>
 <div class="find"><input id="cs" placeholder="site address, e.g. tamilyogi.cc" autocomplete="off"><button id="csadd">Search</button></div>
 <div id="mysites"></div>
+</details>
 
 <video id="v" muted playsinline style="display:none"></video>
 <script>
@@ -91,6 +95,26 @@ function lensDirect(blob){
   if(!inp.files||!inp.files.length)return false;
   fm.appendChild(inp);document.body.appendChild(fm);fm.submit();return true;
  }catch(e){return false}
+}
+/* ---- the ONE simple way: a preview of the best picture and a single Search button that opens the results ---- */
+function clearBig(){var b=document.getElementById('big');if(b)b.innerHTML=''}
+function showBig(){
+ var box=document.getElementById('big');if(!box||!bestBlob)return;
+ box.innerHTML='<div class="fr" style="border:2px solid #E2B33C;text-align:center"><img style="max-width:100%;max-height:230px;border-radius:10px;display:block;margin:0 auto 10px"><button class="b best" id="bigs" style="width:100%;font-size:18px;padding:16px">\uD83D\uDD0D Search</button><div id="bigm" style="font-size:12.5px;color:#9a7bff;margin-top:8px"></div></div>';
+ try{box.querySelector('img').src=URL.createObjectURL(bestBlob)}catch(e){}
+ var m=document.getElementById('bigm');
+ document.getElementById('bigs').onclick=function(){
+  var blob=bestBlob;if(!blob)return;
+  m.textContent='Searching\u2026 the results will open in a moment.';
+  try{bump('Google Lens')}catch(e){}
+  if(lensDirect(blob))return;
+  /* fallback when the direct hand-over is not possible on this phone */
+  uploadFrame(blob,function(u){
+   if(u&&u.indexOf('ERR:')!==0){var g=ENG.filter(function(e){return e[0]==='Google Lens'})[0]||ENG[0];location.href=g[1](u)}
+   else m.textContent='Could not send the picture on this network. Check the internet and tap Search again.';
+  });
+ };
+ try{box.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
 }
 function card(blob){
  var d=document.createElement('div');d.className='fr';
@@ -167,9 +191,9 @@ function showTextClues(){
 function pickDone(){
  if(!frames.length){st.textContent='Could not read pictures from this clip. Try another file.';return;}
  frames.sort(function(a,b){return b.s-a.s});
- bestBlob=frames[0].b;
+ bestBlob=frames[0].b;showBig();
  showTextClues();           // on-screen text is the BEST clue for identifying a movie/show
- st.innerHTML='Reading the clip… upload all frames, then tap any to search it.';
+ st.innerHTML='Ready. Tap <b>Search</b>.';
  /* upload the top frames in PARALLEL so each can be searched, and show them as a grid */
  var pick=frames.slice(0,6);
  var grid=document.getElementById('framegrid'); if(!grid){grid=document.createElement('div');grid.id='framegrid';out.appendChild(grid);}
@@ -183,7 +207,7 @@ function pickDone(){
   // upload each frame in parallel; store its URL on the element
   im.onclick=function(){multiEngine(fr.url||'',fr.b)};   // works at once: Google Lens needs no upload to a third site
   uploadFrame(fr.b,function(u){upped++;if(u&&u.indexOf('ERR:')!==0){fr.url=u;}
-    if(upped===pick.length)st.innerHTML='Tap a frame to search it. Best clue: use any <b>on-screen text</b> below — it finds the movie far better than the picture.';});
+    if(upped===pick.length)st.innerHTML='Ready. Tap <b>Search</b>. (Other frames and more ways are under “More ways to search”.)';});
  });
  var ag=document.getElementById('again');
  ag.innerHTML='<div class="mem">Picture search matches clothing/scenes, so it often finds look-alikes, not the exact video. For the real source, prefer the <b>on-screen text</b> and <b>sound</b> options. <a href="#" id="alleng">open all engines for the best frame</a></div>';
@@ -365,7 +389,7 @@ function showPostClues(m){
 
 /* ---- find from a PHOTO or screenshot: search the picture itself (Google Lens etc.) and read any text on it ---- */
 function startFromImage(blob){
- out.innerHTML='';frames=[];bestBlob=null;lastUrl='';clipSrc=null;st.textContent='Reading the photo…';
+ out.innerHTML='';frames=[];bestBlob=null;clearBig();lastUrl='';clipSrc=null;st.textContent='Reading the photo…';
  var db=document.getElementById('dlgbox');if(db)db.innerHTML='';
  var im=new Image();
  im.onload=function(){
@@ -373,8 +397,8 @@ function startFromImage(blob){
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   c.toBlob(function(b){
    if(!b){st.textContent='This photo could not be read. Try another one.';return}
-   frames=[{b:b,s:1}];bestBlob=b;
-   st.innerHTML='Tap <b>Google Lens</b> under the photo to find videos and pages showing the same picture. On the Lens page you can crop to one part and use “Exact matches”.';
+   frames=[{b:b,s:1}];bestBlob=b;showBig();
+   st.innerHTML='Ready. Tap <b>Search</b>. On the results page you can crop to one part, or use “Exact matches”.';
    card(b);showTextClues();
   },'image/jpeg',0.92);
  };
@@ -384,7 +408,7 @@ function startFromImage(blob){
 
 /* ---- find by pasted video link ---- */
 function startFromVideoUrl(vurl){
- out.innerHTML='';frames=[];bestBlob=null;lastUrl='';st.textContent='Loading the video…';
+ out.innerHTML='';frames=[];bestBlob=null;clearBig();lastUrl='';st.textContent='Loading the video…';
  v.crossOrigin='anonymous';
  v.src=vurl;clipSrc={url:vurl};AI.said=[];dlgCard();
  v.onloadedmetadata=function(){var d=isFinite(v.duration)&&v.duration>0?v.duration:10;soundCard();grab([0.1,0.25,0.4,0.55,0.7,0.85].map(function(p){return Math.max(0.1,d*p)}),0)};
@@ -423,7 +447,7 @@ document.getElementById('lk').addEventListener('keydown',function(e){if(e.key===
  else if(mL){try{var lk=decodeURIComponent(mL[1]);document.getElementById('lk').value=lk;AI.link=lk;st.textContent='Reading the shared link…';resolveVideoUrl(lk,function(vurl){if(vurl)startFromVideoUrl(vurl);else st.innerHTML='Couldn’t read that shared link (may be private). Open the post, play it, then use “Choose the clip”.';});}catch(e){}}
 })();
 
-document.getElementById('f').onchange=function(){var f=this.files[0];if(!f)return;if(/^image\//.test(f.type||'')||/\.(jpe?g|png|webp|gif|heic)$/i.test(f.name||'')){startFromImage(f);return}out.innerHTML='';frames=[];bestBlob=null;lastUrl='';st.textContent='Reading the clip…';
+document.getElementById('f').onchange=function(){var f=this.files[0];if(!f)return;if(/^image\//.test(f.type||'')||/\.(jpe?g|png|webp|gif|heic)$/i.test(f.name||'')){startFromImage(f);return}out.innerHTML='';frames=[];bestBlob=null;clearBig();lastUrl='';st.textContent='Reading the clip…';
 nameHint(f.name);clipSrc={file:f};AI.said=[];dlgCard();
 v.src=URL.createObjectURL(f);v.onloadedmetadata=function(){var d=isFinite(v.duration)&&v.duration>0?v.duration:10;soundCard();grab([0.1,0.25,0.4,0.55,0.7,0.85].map(function(p){return Math.max(0.1,d*p)}),0)};
 v.onerror=function(){st.textContent='This file could not be read as a video. Try another clip.'}};

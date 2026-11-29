@@ -18,7 +18,11 @@
   var hdMap = new WeakMap();
   try { Object.assign(S, JSON.parse(localStorage.getItem('vplus2') || '{}')); } catch (e) {}
   var save = function () { try { localStorage.setItem('vplus2', JSON.stringify(S)); } catch (e) {} };
-  /* ---------- built-in ad and popup blocker (light; ON by default) ---------- */
+  /* The browser's own ad-blocker switch drives the player's built-in ad-blocking, so turning ads off (globally or for one
+     site) also stops the script's XHR/fetch aborts and ad-CSS — that is the part anti-adblock walls detect. The video
+     controls (speed, gestures, fullscreen, subtitles...) are NOT gated on this and always run. */
+  if (typeof window.__vpAdblock === 'boolean') S.adblock = window.__vpAdblock;
+  /* ---------- built-in ad and popup blocker (light; follows the browser's ad-blocker switch) ---------- */
   if (S.adblock !== false) {
     var HOSTS = ['doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'exoclick.com', 'exosrv.com', 'juicyads.com', 'trafficjunky.net', 'trafficstars.com', 'adsterra.com', 'popads.net', 'propellerads.com', 'popcash.net', 'clickadu.com', 'hilltopads.net', 'adnxs.com', 'taboola.com', 'outbrain.com', 'mgid.com'];
     var bad = function (u) {

@@ -320,7 +320,11 @@ public class MainActivity extends Activity {
         picTr = sp.getBoolean("pictr", true);
         autoPrev = sp.getBoolean("autoprev", true);
         autoTr = sp.getString("autotr", "en");
-        injected = asset("vp-core.js") + "\n" + css + "\n" + vp;
+        // Tell the player script whether the browser's ad blocker is on. When the user turns ads back on for a site (or
+        // off globally), the player's OWN ad-blocking (the part anti-adblock walls detect) follows it, so the video
+        // controls still work everywhere without the script looking like an ad blocker to the page.
+        String adFlag = "(function(){try{window.__vpAdblock=" + (adblock ? "true" : "false") + ";}catch(e){}})();";
+        injected = adFlag + "\n" + asset("vp-core.js") + "\n" + css + "\n" + vp;
 
         String ua = WebSettings.getDefaultUserAgent(this);
         defaultUa = ua.replace("; wv", "").replaceAll("Version/\\d+\\.\\d+ ", "");

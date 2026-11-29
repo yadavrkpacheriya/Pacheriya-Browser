@@ -916,6 +916,16 @@
       if (pr && pr.catch) pr.catch(function () { say('Auto fullscreen blocked - use the site fullscreen button'); });
     } catch (err) {}
   }, true);
+  /* after the app was minimised: make every video draw a fresh frame (a tiny seek), so the picture is not left black */
+  window.__vpRepaint = function () {
+    try {
+      [].forEach.call(document.querySelectorAll('video'), function (v) {
+        if (v.readyState < 1 || !isFinite(v.duration) || !v.duration) return;
+        var t = v.currentTime; try { v.currentTime = t > 0.3 ? t - 0.05 : t + 0.02; } catch (e) {}
+      });
+    } catch (e) {}
+  };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(window.__vpRepaint, 250); });
   /* forced landscape that works even when the phone's auto-rotate is off */
   var rot = false, rotEl = null;
   function forceLandscape(el) {

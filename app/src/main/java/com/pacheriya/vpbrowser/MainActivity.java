@@ -3141,6 +3141,18 @@ public class MainActivity extends Activity {
             if (ls != null) sensors.registerListener(luxListener, ls, SensorManager.SENSOR_DELAY_NORMAL);
         } catch (Exception e) { /* no light sensor: the Auto picture uses the video alone */ }
         setBg(false);
+        // Coming back from another app / the home screen: the video's drawing surface was torn down while we were away,
+        // which left a black picture with sound. Rebuild the surface and make the video draw a frame again.
+        ui.postDelayed(new Runnable() { public void run() {
+            try {
+                if (cur == null) return;
+                cur.wv.onResume();
+                View sv = customView != null ? customView : cur.wv;
+                sv.setVisibility(View.INVISIBLE); sv.setVisibility(View.VISIBLE);
+                sv.requestLayout();
+                cur.wv.evaluateJavascript("window.__vpRepaint&&window.__vpRepaint()", null);
+            } catch (Throwable e) { /* ignore */ }
+        } }, 300);
         // Returning from a Custom Tab sign-in: sync cookies and reload so the now-authenticated session shows.
         if (lastCustomTab > 0 && System.currentTimeMillis() - lastCustomTab < 5 * 60 * 1000) {
             lastCustomTab = 0;

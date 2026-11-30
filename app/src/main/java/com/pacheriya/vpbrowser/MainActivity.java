@@ -867,6 +867,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);   // scale a wide/fixed-width page down to fit the screen (fixes the blank strip on one side)
         s.setGeolocationEnabled(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);

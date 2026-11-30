@@ -182,13 +182,22 @@
       var par = p.parentElement; if (!par) break;
       for (var q = par.firstElementChild; q; q = q.nextElementSibling) if (q !== p && !/^(SCRIPT|STYLE|LINK|META)$/.test(q.tagName)) q.classList.add(PIPH);
     }
+    // Also hide every direct child of <body> that is NOT on the video's own branch — this catches fixed/sticky
+    // page headers and overlays that sit outside the ancestor chain and would otherwise show in the PiP window.
+    for (var bc = document.body.firstElementChild; bc; bc = bc.nextElementSibling) {
+      if (/^(SCRIPT|STYLE|LINK|META)$/.test(bc.tagName)) continue;
+      if (bc.classList.contains(PIPA) || bc.contains(el) || bc.id === '__vpPipStyle' || /^vp(lus)?-/.test(bc.id || '')) continue;
+      bc.classList.add(PIPH);
+    }
     var st = document.createElement('style'); st.id = '__vpPipStyle';
     st.textContent = 'html,body{overflow:hidden!important;background:#000!important}.' + PIPH + '{display:none!important}.' + PIPA + '{transform:none!important;filter:none!important;contain:none!important;perspective:none!important;will-change:auto!important;overflow:visible!important;clip-path:none!important;margin:0!important;padding:0!important;border:0!important;opacity:1!important;visibility:visible!important}.' + PIPC + '{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;margin:0!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important;max-width:none!important;max-height:none!important;transform:none!important;border:0!important;display:block!important;visibility:visible!important}';
     document.documentElement.appendChild(st);
   }
   function pipSelf() {
     var best = null, ba = 0, vs = document.getElementsByTagName('video');
+    // prefer a real playing video; fall back to the largest video on the page so PiP never shows the page chrome
     for (var i = 0; i < vs.length; i++) { var v = vs[i], r = v.getBoundingClientRect(), a = r.width * r.height; if (!v.paused && !v.loop && !(v.muted && !(v.duration > 90)) && a >= ba) { best = v; ba = a; } }
+    if (!best) { for (var j = 0; j < vs.length; j++) { var v2 = vs[j], r2 = v2.getBoundingClientRect(), a2 = r2.width * r2.height; if (a2 >= ba && (isFinite(v2.duration) ? v2.duration > 20 : a2 > 40000)) { best = v2; ba = a2; } } }
     if (!best) return false;
     pipFor(best);
     try { if (window.parent !== window) window.parent.postMessage({ __vpPipUp: 1 }, '*'); } catch (e) {}

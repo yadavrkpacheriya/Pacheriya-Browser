@@ -303,15 +303,18 @@
   })();
 
   /* ---------- target video ---------- */
-  var vids = [];
+  var vids = [], everVideo = false;
   function scan() {
+    // A real, sizable video OR one with an actual duration (players briefly report 0 size while buffering/letterboxed).
     vids = Array.prototype.filter.call(document.querySelectorAll('video'), function (v) {
       var r = v.getBoundingClientRect();
-      return r.width >= 200 && r.height >= 110;
+      return (r.width >= 160 && r.height >= 90) || (isFinite(v.duration) && v.duration > 10) || v.readyState >= 2;
     });
+    if (vids.length) everVideo = true;
     // Set preload once per video, not on every scan (repeatedly setting it made the browser keep re-fetching → constant loading).
     if (S.boost !== false) vids.forEach(function (v) { if (!v.__vpPre) { v.__vpPre = 1; try { if (v.preload !== 'auto') v.preload = 'auto'; } catch (e) {} } });
-    root.style.display = vids.length ? 'block' : 'none';
+    // Once the page has had a video, keep the 🎬 button available — don't make it vanish when a measurement is momentarily 0.
+    root.style.display = (vids.length || everVideo) ? 'block' : 'none';
   }
   setInterval(scan, 1500); scan();
 
@@ -338,13 +341,16 @@
     });
   }, 1500);
   function target() {
-    var best = null, bs = 0;
-    vids.forEach(function (v) {
-      var r = v.getBoundingClientRect();
+    // Look at every <video> on the page (not just the cached scan list) so the controls always find the one that's
+    // playing, even if a size measurement was momentarily 0.
+    var list = document.getElementsByTagName('video');
+    var best = null, bs = -1;
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i], r = v.getBoundingClientRect();
       var vis = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) * Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0));
-      var sc = vis + (v.paused ? 0 : 1e9);
+      var sc = vis + (v.paused ? 0 : 1e9) + (v.readyState >= 2 ? 1e6 : 0);
       if (sc > bs) { bs = sc; best = v; }
-    });
+    }
     return best;
   }
 

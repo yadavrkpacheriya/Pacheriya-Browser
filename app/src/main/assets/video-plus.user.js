@@ -97,6 +97,11 @@
         v.__vpCtl = 1;
         try { if (!v.closest('[class*="player"],[class*="plyr"],[class*="jw"],[class*="video-js"],[class*="shaka"]')) { v.setAttribute('controls', ''); v.controls = true; } } catch (x) {}
       }
+      // Small muted looping thumbnails (hover-previews on a feed) are not the autoplay we block — let them play,
+      // otherwise they show a broken-image poster. Only block a real, audible or large autoplaying video.
+      var pv = false;
+      try { var rr = v.getBoundingClientRect(); pv = (v.muted || v.loop) && (rr.width < 400 || rr.height < 260 || (isFinite(v.duration) && v.duration < 20)); } catch (e) {}
+      if (pv) return;
       // if play wasn't started by a recent real tap, it's autoplay → pause it so it waits for you
       // (4s window: many players fetch the stream first and only start a moment after your tap)
       if (Date.now() - userPlayed > 4000 && !v.__vpUserOk && !v.__vpNoCore) {

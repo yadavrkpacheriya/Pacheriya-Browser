@@ -33,8 +33,8 @@
   /* ---- translate the page in place ---- */
   R.translatePage = function (tl) {
     if (!tl) return;
-    var l = (document.documentElement.lang || '').toLowerCase();
-    if (l && l.slice(0, 2) === tl) return;
+    // Don't trust <html lang>: sites like video feeds tag the page "en" but list titles in many languages.
+    // Translating everything to the target is safe — Google skips text already in that language.
     var nodes = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
     while (w.nextNode()) {
       var n = w.currentNode, p = n.parentNode;
@@ -305,8 +305,19 @@
     if (autoTl) R.auto = autoTl;
     var reopen = false;
     try { reopen = sessionStorage.getItem('__vpReopen') === '1'; } catch (e) {}
-    /* Auto-translate setting: translate the normal page in place (this was silently skipped before). */
-    if (autoTl && !reopen && !R.on) { try { R.translatePage(autoTl); } catch (e) {} }
+    /* Auto-translate setting: translate the normal page in place, and keep translating content the page adds
+       as you scroll (feeds, infinite lists). Runs a short while after each change, batched. */
+    if (autoTl && !reopen && !R.on && !R.__autoWired) {
+      R.__autoWired = 1;
+      var run = function () { try { R.translatePage(autoTl); } catch (e) {} };
+      run();
+      var retry = 0, iv = setInterval(function () { run(); if (++retry > 6) clearInterval(iv); }, 1500);   // catch JS-built content
+      try {
+        var pend;
+        new MutationObserver(function () { clearTimeout(pend); pend = setTimeout(run, 1200); })
+          .observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
+    }
     if (!reopen || R.on) return;
     try { var tl = sessionStorage.getItem('__vpReopenTl'); if (tl) R.auto = tl; } catch (e) {}
     var tries = 0;

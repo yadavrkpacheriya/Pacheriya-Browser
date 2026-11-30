@@ -304,7 +304,8 @@
       var r = v.getBoundingClientRect();
       return r.width >= 200 && r.height >= 110;
     });
-    if (S.boost !== false) vids.forEach(function (v) { if (v.preload !== 'auto') { try { v.preload = 'auto'; } catch (e) {} } });
+    // Set preload once per video, not on every scan (repeatedly setting it made the browser keep re-fetching → constant loading).
+    if (S.boost !== false) vids.forEach(function (v) { if (!v.__vpPre) { v.__vpPre = 1; try { if (v.preload !== 'auto') v.preload = 'auto'; } catch (e) {} } });
     root.style.display = vids.length ? 'block' : 'none';
   }
   setInterval(scan, 1500); scan();
@@ -321,7 +322,6 @@
     vids.forEach(function (v) {
       if (v.paused || !isFinite(v.duration) || v.duration < 60) return;
       try {
-        if (v.preload !== 'auto') v.preload = 'auto';
         /* only recover from a genuine stall that has lasted a few seconds, and only on a VOD (not live) */
         var live = !isFinite(v.duration) || v.seekable && v.seekable.length && (v.seekable.end(v.seekable.length - 1) - v.currentTime) < 0 ;
         if (v.__vpStallAt && Date.now() - v.__vpStallAt > 4000 && v.readyState < 3 && bufferedAhead(v) < 1 && !v.__vpNudge) {

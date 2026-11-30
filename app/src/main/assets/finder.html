@@ -174,7 +174,12 @@ function grab(times,i){
   var s=Math.min(1,1280/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
   var cx=c.getContext('2d');cx.drawImage(v,0,0,c.width,c.height);
   var sc=0;try{sc=score(cx,c.width,c.height)}catch(e){sc=1}
-  c.toBlob(function(b){if(b)frames.push({b:b,s:sc});grab(times,i+1)},'image/jpeg',0.9)};
+  c.toBlob(function(b){
+    if(b)frames.push({b:b,s:sc});
+    // Show the Search button the moment the FIRST usable frame is ready — don't make the user wait for all six.
+    if(frames.length===1){bestBlob=frames[0].b;showBig();st.innerHTML='Ready. Tap <b>Search</b>. (Still reading the rest of the clip…)';}
+    grab(times,i+1);
+  },'image/jpeg',0.9)};
  try{v.currentTime=times[i]}catch(e){grab(times,i+1)}}
 window.__vpTxt=function(id,txt){var f=txtCbs[id];delete txtCbs[id];if(f)f(txt||'')};
 var txtCbs={},txtN=0;
@@ -209,12 +214,20 @@ function showTextClues(){
   var ac=document.getElementById('allclues');if(ac)ac.onclick=function(e){e.preventDefault();run(all.slice(0,4).join(' '));};
  }
 }
+var heavyDone=false;
 function pickDone(){
  if(!frames.length){st.textContent='Could not read pictures from this clip. Try another file.';return;}
  frames.sort(function(a,b){return b.s-a.s});
  bestBlob=frames[0].b;showBig();
- showTextClues();           // on-screen text is the BEST clue for identifying a movie/show
  st.innerHTML='Ready. Tap <b>Search</b>.';
+ // The heavy work (reading on-screen text with OCR, uploading all 6 frames) is only needed for the
+ // "More ways to search" section — do it the first time that section is opened, not up front. This is what
+ // made the finder sit on "Reading the clip…" for a long time.
+ var mo=document.getElementById('more');
+ if(mo) mo.addEventListener('toggle',function(){ if(mo.open&&!heavyDone){heavyDone=true;heavyClues();} },{once:false});
+}
+function heavyClues(){
+ showTextClues();           // on-screen text is the BEST clue for identifying a movie/show
  /* upload the top frames in PARALLEL so each can be searched, and show them as a grid */
  var pick=frames.slice(0,6);
  var grid=document.getElementById('framegrid'); if(!grid){grid=document.createElement('div');grid.id='framegrid';out.appendChild(grid);}

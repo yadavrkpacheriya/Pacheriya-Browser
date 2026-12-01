@@ -321,7 +321,10 @@ public class MainActivity extends Activity {
         textZoom = sp.getInt("zoom", 100);
         engine = sp.getString("engine", "google");
 
-        String vp = sp.getString("vpjs", null);
+        // Always use the script bundled in the app (which ships with each update) and ignore any older remote copy.
+        // This keeps every player feature in the app itself, so updates fix them directly.
+        String vp = null;
+        try { sp.edit().remove("vpjs").apply(); } catch (Throwable e) {}
         String vpa = asset("video-plus.user.js");
         /* the downloaded copy is used only when it is at least as new as the one inside the app (18 Nov: an older web
            copy was hiding the app's newer Auto picture) */
@@ -385,7 +388,6 @@ public class MainActivity extends Activity {
                 ui.postDelayed(this, 2000);
             }
         });
-        updateScriptInBackground();
         ui.postDelayed(new Runnable() { public void run() { Updater.check(MainActivity.this, false); } }, 4000);
     }
 

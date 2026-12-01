@@ -343,3 +343,67 @@
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   } catch (e) {}
 })();
+
+/* ---- compact download finder ----
+   Collapsed by default: a small pill at the top showing just "⬇ N" (how many downloadable files were found).
+   Tap it to expand the list; tap a row to download. Never covers the screen on its own. */
+(function () {
+  try {
+    if (window !== window.top || window.__vpDlF) return; window.__vpDlF = 1;
+    var found = [], seen = {}, pill, list, open = false;
+    function human(b) { return b >= 1048576 ? (b / 1048576).toFixed(0) + ' MB' : b >= 1024 ? (b / 1024).toFixed(0) + ' KB' : ''; }
+    function qual(u) { var m = /(\d{3,4})p/.exec(u) || /[_\-\/](\d{3,4})[_\-\.]/.exec(u); return m ? m[1] + 'p' : ''; }
+    function add(u, label) {
+      if (!u || seen[u] || !/^https?:/.test(u)) return;
+      if (!/\.(mp4|m3u8|webm|mkv|mov)(\?|#|$)/i.test(u)) return;
+      seen[u] = 1; found.push({ u: u, q: qual(u), label: label || '' }); render();
+    }
+    function scanDom() {
+      try {
+        [].forEach.call(document.querySelectorAll('video,source'), function (el) {
+          if (el.src) add(el.src);
+          if (el.currentSrc) add(el.currentSrc);
+        });
+        // mediaDefinition / sources arrays some players put in inline scripts
+        var html = document.documentElement.innerHTML, re = /(https?:[^"'\\\s]+\.(?:mp4|m3u8)[^"'\\\s]*)/gi, m;
+        while ((m = re.exec(html)) && found.length < 40) add(m[1].replace(/\\\//g, '/'));
+      } catch (e) {}
+    }
+    function render() {
+      if (!found.length) return;
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483646;background:#14161cf0;color:#E2B33C;border:1px solid #E2B33C;border-radius:16px;padding:6px 12px;font:600 13px system-ui,sans-serif;box-shadow:0 2px 8px #0008;cursor:pointer;max-width:92vw';
+        list = document.createElement('div');
+        list.style.cssText = 'display:none;margin-top:6px;max-height:46vh;overflow:auto;background:#14161cf7;border-radius:12px;padding:6px';
+        pill.appendChild(list);
+        pill.onclick = function (e) { if (e.target === list || list.contains(e.target)) return; open = !open; draw(); };
+        document.body.appendChild(pill);
+      }
+      draw();
+    }
+    function draw() {
+      // the header line always shows the count; the list only shows when opened
+      pill.firstChild && pill.firstChild.nodeType === 3 && pill.removeChild(pill.firstChild);
+      var head = pill.__h || (pill.__h = document.createTextNode(''));
+      head.textContent = '⬇ ' + found.length + ' download' + (found.length > 1 ? 's' : '') + (open ? '  ▲' : '  ▼');
+      if (head.parentNode !== pill) pill.insertBefore(head, list);
+      list.style.display = open ? 'block' : 'none';
+      if (!open) return;
+      list.innerHTML = '';
+      found.forEach(function (f, i) {
+        var row = document.createElement('div');
+        row.style.cssText = 'padding:9px 8px;border-bottom:1px solid #2a2e38;color:#fff;font:13px system-ui;cursor:pointer;white-space:nowrap';
+        var ext = (/\.(\w+)(\?|#|$)/.exec(f.u) || [, 'mp4'])[1].toUpperCase();
+        row.textContent = ext + (f.q ? '  ·  ' + f.q : '') + (f.label ? '  ·  ' + f.label : '  ·  option ' + (i + 1));
+        row.onclick = function () {
+          try { var a = document.createElement('a'); a.href = f.u; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { location.href = f.u; }
+        };
+        list.appendChild(row);
+      });
+    }
+    var n = 0, iv = setInterval(function () { scanDom(); if (++n > 20) clearInterval(iv); }, 1500);
+    document.addEventListener('DOMContentLoaded', scanDom);
+    setTimeout(scanDom, 1200);
+  } catch (e) {}
+})();

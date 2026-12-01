@@ -2231,6 +2231,13 @@ public class MainActivity extends Activity {
                     } else if (url.contains(".m3u8")) {
                         Downloader.hls(MainActivity.this, url, ua, ref, base);   // HLS → MP4 via MediaMuxer
                         toast("Saving as MP4");
+                    } else if ("video".equals(kind) && url.matches("(?i).*\\.(webm|mkv|mov|m4v|ts)(\\?|#|$).*")) {
+                        // not already MP4: download, then repackage into a real .mp4 with Android's muxer (true conversion, no rename)
+                        Downloader.toMp4(MainActivity.this, url, ua, ref, base);
+                        toast("Converting to MP4…");
+                    } else if ("audio".equals(kind) && url.matches("(?i).*\\.(m4a|aac|ogg|wav|opus)(\\?|#|$).*")) {
+                        Downloader.toMp3(MainActivity.this, url, ua, ref, base);
+                        toast("Converting to MP3…");
                     } else {
                         String ext = "audio".equals(kind) ? ".mp3" : ".mp4";
                         Downloader.direct(MainActivity.this, url, ua, ref, base + ext);

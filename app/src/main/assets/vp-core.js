@@ -402,7 +402,7 @@
       found.forEach(function (f, i) {
         var row = document.createElement('div');
         row.style.cssText = 'padding:9px 8px;border-bottom:1px solid #2a2e38;color:#fff;font:13px system-ui;cursor:pointer;white-space:nowrap';
-        var out = f.k === 'audio' ? 'MP3' : f.k === 'image' ? 'JPG' : 'MP4';
+        var out = f.k === 'audio' ? 'M4A' : f.k === 'image' ? 'JPG' : 'MP4';
         row.textContent = out + (f.q ? '  ·  ' + f.q : '') + (f.label ? '  ·  ' + f.label : '  ·  option ' + (i + 1));
         row.onclick = function () {
           // always save as a normal file: video→MP4, audio→MP3, image→JPG

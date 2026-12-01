@@ -30,7 +30,21 @@ final class AdBlock {
         "ads-twitter.com", "bidgear.com", "adnetworkperformance.com", "galaksion.com", "adtng.com",
         "bestadbid.com", "cpmrevenuegate.com", "hotbartab.com", "vidstreamads.com", "pubpushup.com"
     };
-    private static final String[] PATHS = { "/pagead/", "/api/stats/ads", "/ptracking?" };
+    private static final String[] PATHS = {
+        "/pagead/", "/api/stats/ads", "/ptracking?", "/ads/", "/adx/", "/adserv", "/advert",
+        "/popunder", "/pop-under", "/popads", "/prebid", "/gampad", "/doubleclick",
+        "/adtracker", "/affiliate", "/clickunder",
+        "=popunder", "adsbygoogle", "/vast?", "/vmap?", "/preroll", "/midroll" };
+    // A host containing any of these is almost always an ad/tracker network, whatever its exact domain.
+    private static final String[] HOST_KEYWORDS = {
+        "doubleclick", "googlesyndication", "googleadservices", "adservice", "adserver", "adsystem",
+        "popads", "popunder", "popcash", "poptm", "propellerads", "exoclick", "exosrv", "juicyads",
+        "trafficjunky", "trafficfactory", "adsterra", "hilltopads", "clickadu", "clickadilla", "mgid",
+        "outbrain", "taboola", "revcontent", "adnxs", "rubiconproject", "pubmatic", "openx", "criteo",
+        "smartadserver", "yieldmo", "adform", "casalemedia", "bidswitch", "moatads", "scorecardresearch",
+        "quantserve", "adroll", "zedo", "bidvertiser", "a-ads", "coinzilla",
+        "pushnami", "pushwoosh", "onesignal", "notix", "evadav", "galaksion", "adtng", "admaven",
+        "vidstreamads", "cpmrevenuegate", "bestadbid", "adprovider" };
     private static final HashSet<String> SET = new HashSet<>(Arrays.asList(HOSTS));
 
     /** Throwaway popunder/redirect domains: cheap TLDs commonly used for one-off ad hops. Not a block of the TLD for
@@ -51,10 +65,12 @@ final class AdBlock {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT);
-            while (h.indexOf('.') >= 0) {
-                if (SET.contains(h)) return true;
-                h = h.substring(h.indexOf('.') + 1);
+            String hh = h;
+            while (hh.indexOf('.') >= 0) {
+                if (SET.contains(hh)) return true;
+                hh = hh.substring(hh.indexOf('.') + 1);
             }
+            for (String k : HOST_KEYWORDS) if (h.contains(k)) return true;   // catch ad networks on any sub/variant domain
             String low = url.toLowerCase(Locale.ROOT);
             for (String p : PATHS) if (low.contains(p)) return true;
         } catch (Exception e) { /* ignore */ }

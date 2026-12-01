@@ -332,6 +332,89 @@ final class Downloader {
         }
     }
 
+    /** Download a non-MP4 video (webm/mkv/mov…) to cache, then repackage it into a REAL .mp4 with Android's muxer. */
+    static void toMp4(final Context ctx, final String url, final String ua, final String ref, final String base) {
+        new Thread(new Runnable() { public void run() {
+            java.io.File tmp = null;
+            try {
+                tmp = fetchToCache(ctx, url, ua, ref, "cv_");
+                if (tmp == null) { toast(ctx, "Download failed"); return; }
+                if (remuxToMp4(ctx, tmp, base)) toast(ctx, "Saved MP4 to Downloads/VideoPlus");
+                else {
+                    // codecs the muxer can't repackage: keep the original rather than lose the file
+                    direct(ctx, url, ua, ref, base + fileExt(url));
+                    toast(ctx, "Saved (this format could not be converted to MP4)");
+                }
+            } catch (Throwable e) { toast(ctx, "Conversion failed"); }
+            finally { if (tmp != null) try { tmp.delete(); } catch (Throwable x) {} }
+        }}).start();
+    }
+
+    /** Download an audio file and save its audio track in a standard .m4a container (plays as music everywhere). */
+    static void toMp3(final Context ctx, final String url, final String ua, final String ref, final String base) {
+        new Thread(new Runnable() { public void run() {
+            java.io.File tmp = null;
+            try {
+                tmp = fetchToCache(ctx, url, ua, ref, "ca_");
+                if (tmp == null) { toast(ctx, "Download failed"); return; }
+                if (!remuxAudio(ctx, tmp, base)) { direct(ctx, url, ua, ref, base + fileExt(url)); toast(ctx, "Saved audio"); }
+            } catch (Throwable e) { toast(ctx, "Conversion failed"); }
+            finally { if (tmp != null) try { tmp.delete(); } catch (Throwable x) {} }
+        }}).start();
+    }
+
+    private static String fileExt(String url) {
+        try { java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\.(\\w{2,4})(\\?|#|$)").matcher(url); return m.find() ? "." + m.group(1) : ".bin"; }
+        catch (Throwable e) { return ".bin"; }
+    }
+
+    /** Stream a URL to a temp cache file. Returns the file, or null on failure. */
+    private static java.io.File fetchToCache(Context ctx, String url, String ua, String ref, String prefix) {
+        HttpURLConnection h = null; java.io.InputStream in = null; java.io.OutputStream os = null; java.io.File tmp = null;
+        try {
+            h = open(url, ua, ref);
+            if (h.getResponseCode() >= 400) return null;
+            tmp = new java.io.File(ctx.getCacheDir(), prefix + System.nanoTime());
+            in = h.getInputStream(); os = new java.io.FileOutputStream(tmp);
+            byte[] b = new byte[65536]; int n;
+            while ((n = in.read(b)) > 0) os.write(b, 0, n);
+            os.close(); os = null;
+            return tmp;
+        } catch (Throwable e) {
+            if (tmp != null) try { tmp.delete(); } catch (Throwable x) {}
+            return null;
+        } finally {
+            try { if (os != null) os.close(); } catch (Throwable e) {}
+            try { if (in != null) in.close(); } catch (Throwable e) {}
+            if (h != null) try { h.disconnect(); } catch (Throwable e) {}
+        }
+    }
+
+    /** Repackage just the audio track of a file into a standard .m4a (AAC) container in Downloads/VideoPlus. */
+    private static boolean remuxAudio(Context ctx, java.io.File src, String fn) {
+        android.media.MediaExtractor ex = new android.media.MediaExtractor();
+        android.media.MediaMuxer mux = null; java.io.File outFile = null;
+        try {
+            ex.setDataSource(src.getAbsolutePath());
+            int tracks = ex.getTrackCount(), aud = -1; android.media.MediaFormat af = null;
+            for (int i = 0; i < tracks; i++) { android.media.MediaFormat f = ex.getTrackFormat(i); String m = f.getString(android.media.MediaFormat.KEY_MIME); if (m != null && m.startsWith("audio/")) { aud = i; af = f; break; } }
+            if (aud < 0) return false;
+            java.io.File dir = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "VideoPlus"); dir.mkdirs();
+            outFile = new java.io.File(dir, fn + ".m4a");
+            mux = new android.media.MediaMuxer(outFile.getAbsolutePath(), android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            ex.selectTrack(aud); int t0 = mux.addTrack(af); mux.start();
+            long maxBuf = af.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE) ? af.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE) : 1048576;
+            java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate((int) Math.max(maxBuf, 65536));
+            android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+            while (true) { int sz = ex.readSampleData(buf, 0); if (sz < 0) break; info.offset = 0; info.size = sz; info.presentationTimeUs = ex.getSampleTime(); info.flags = 0; mux.writeSampleData(t0, buf, info); ex.advance(); }
+            mux.stop();
+            try { android.media.MediaScannerConnection.scanFile(ctx, new String[]{ outFile.getAbsolutePath() }, null, null); } catch (Throwable e) {}
+            toast(ctx, "Saved audio (.m4a) to Downloads/VideoPlus");
+            return true;
+        } catch (Throwable e) { if (outFile != null) try { outFile.delete(); } catch (Throwable x) {} return false; }
+        finally { try { ex.release(); } catch (Throwable e) {} if (mux != null) try { mux.release(); } catch (Throwable e) {} }
+    }
+
     // ---------- HLS ----------
     private static HttpURLConnection open(String u, String ua, String ref) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();

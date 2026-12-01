@@ -2215,6 +2215,30 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void dl(final String u) { if (u == null || u.isEmpty() || t.url == null || !t.url.startsWith("https://appassets.androidplatform.net/")) return; // only the built-in PDF viewer may start a download this way
             ui.post(new Runnable() { public void run() { Downloader.direct(MainActivity.this, u, t.wv.getSettings().getUserAgentString(), t.url, null); toast("Downloading PDF"); } }); }
+        /** Download a media URL and save it as a normal file: video→.mp4, audio→.mp3, image→.jpg.
+         *  kind is "video" | "audio" | "image"; the page can only ask this from the current page's own context. */
+        @JavascriptInterface public void dlAs(final String url, final String kind) {
+            if (url == null || url.isEmpty()) return;
+            final String ua = t.wv.getSettings().getUserAgentString(), ref = t.url;
+            ui.post(new Runnable() { public void run() {
+                try {
+                    String base = URLUtil.guessFileName(url, null, null);
+                    int dot = base.lastIndexOf('.'); if (dot > 0) base = base.substring(0, dot);
+                    if (base == null || base.isEmpty() || base.equals("downloadfile")) base = "video_" + System.currentTimeMillis();
+                    if ("image".equals(kind)) {
+                        new Thread(new Runnable() { public void run() { saveImageAsJpg(url, ua, ref, fnBase(url)); } }).start();
+                        toast("Saving image as JPG");
+                    } else if (url.contains(".m3u8")) {
+                        Downloader.hls(MainActivity.this, url, ua, ref, base);   // HLS → MP4 via MediaMuxer
+                        toast("Saving as MP4");
+                    } else {
+                        String ext = "audio".equals(kind) ? ".mp3" : ".mp4";
+                        Downloader.direct(MainActivity.this, url, ua, ref, base + ext);
+                        toast("Saving as " + ext.substring(1).toUpperCase());
+                    }
+                } catch (Throwable e) { toast("Could not start the download"); }
+            } });
+        }
         @JavascriptInterface public void trAsync(final int id, final String text, final String tl) {
             new Thread(new Runnable() {
                 public void run() {
@@ -2489,6 +2513,36 @@ public class MainActivity extends Activity {
         cur.lastTap = System.currentTimeMillis(); cur.pageHost = null; // user-initiated: accept the destination
         cur.navOkUntil = System.currentTimeMillis() + 8000;
         cur.wv.loadUrl(upgrade(cur, url));
+    }
+
+    private String fnBase(String url) {
+        try { String b = URLUtil.guessFileName(url, null, null); int d = b.lastIndexOf('.'); if (d > 0) b = b.substring(0, d); if (b == null || b.isEmpty()) b = "image"; return b; }
+        catch (Throwable e) { return "image_" + System.currentTimeMillis(); }
+    }
+    /** Fetch any image (webp/png/…) and re-save it as a .jpg in Downloads/VideoPlus. */
+    private void saveImageAsJpg(String url, String ua, String ref, String base) {
+        java.io.InputStream in = null;
+        try {
+            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            h.setConnectTimeout(12000); h.setReadTimeout(20000); h.setInstanceFollowRedirects(true);
+            if (ua != null) h.setRequestProperty("User-Agent", ua);
+            if (ref != null && ref.startsWith("http")) h.setRequestProperty("Referer", ref);
+            if (h.getResponseCode() >= 400) { runOnUiThread(new Runnable(){ public void run(){ toast("Image download failed"); } }); return; }
+            in = h.getInputStream();
+            android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in);
+            if (bm == null) { runOnUiThread(new Runnable(){ public void run(){ toast("That image could not be read"); } }); return; }
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, base + ".jpg");
+            cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/VideoPlus");
+            android.net.Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) return;
+            java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+            bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, os); os.close(); bm.recycle();
+            runOnUiThread(new Runnable(){ public void run(){ toast("Saved image to Downloads/VideoPlus"); } });
+        } catch (Throwable e) {
+            runOnUiThread(new Runnable(){ public void run(){ toast("Image download failed"); } });
+        } finally { try { if (in != null) in.close(); } catch (Throwable e) {} }
     }
 
     /** The app's own bundled pages — trusted for the sensitive JS bridge. Both schemes serve the same asset files. */

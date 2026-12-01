@@ -353,10 +353,16 @@
     var found = [], seen = {}, pill, list, open = false;
     function human(b) { return b >= 1048576 ? (b / 1048576).toFixed(0) + ' MB' : b >= 1024 ? (b / 1024).toFixed(0) + ' KB' : ''; }
     function qual(u) { var m = /(\d{3,4})p/.exec(u) || /[_\-\/](\d{3,4})[_\-\.]/.exec(u); return m ? m[1] + 'p' : ''; }
+    function kindOf(u) {
+      if (/\.(mp4|m3u8|webm|mkv|mov|m4v|ts)(\?|#|$)/i.test(u)) return 'video';
+      if (/\.(mp3|m4a|aac|ogg|wav|opus)(\?|#|$)/i.test(u)) return 'audio';
+      if (/\.(jpe?g|png|webp|gif|bmp|heic|avif)(\?|#|$)/i.test(u)) return 'image';
+      return '';
+    }
     function add(u, label) {
       if (!u || seen[u] || !/^https?:/.test(u)) return;
-      if (!/\.(mp4|m3u8|webm|mkv|mov)(\?|#|$)/i.test(u)) return;
-      seen[u] = 1; found.push({ u: u, q: qual(u), label: label || '' }); render();
+      var k = kindOf(u); if (!k) return;
+      seen[u] = 1; found.push({ u: u, k: k, q: qual(u), label: label || '' }); render();
     }
     function scanDom() {
       try {
@@ -365,8 +371,10 @@
           if (el.currentSrc) add(el.currentSrc);
         });
         // mediaDefinition / sources arrays some players put in inline scripts
-        var html = document.documentElement.innerHTML, re = /(https?:[^"'\\\s]+\.(?:mp4|m3u8)[^"'\\\s]*)/gi, m;
+        var html = document.documentElement.innerHTML, re = /(https?:[^"'\\\s]+\.(?:mp4|m3u8|mp3|m4a|jpe?g|png|webp)[^"'\\\s]*)/gi, m;
         while ((m = re.exec(html)) && found.length < 40) add(m[1].replace(/\\\//g, '/'));
+        // big images on the page (posters, gallery) — skip tiny icons
+        [].forEach.call(document.querySelectorAll('img'), function (im) { try { if (im.naturalWidth >= 400 && im.naturalHeight >= 400) add(im.currentSrc || im.src); } catch (e) {} });
       } catch (e) {}
     }
     function render() {
@@ -394,9 +402,11 @@
       found.forEach(function (f, i) {
         var row = document.createElement('div');
         row.style.cssText = 'padding:9px 8px;border-bottom:1px solid #2a2e38;color:#fff;font:13px system-ui;cursor:pointer;white-space:nowrap';
-        var ext = (/\.(\w+)(\?|#|$)/.exec(f.u) || [, 'mp4'])[1].toUpperCase();
-        row.textContent = ext + (f.q ? '  ·  ' + f.q : '') + (f.label ? '  ·  ' + f.label : '  ·  option ' + (i + 1));
+        var out = f.k === 'audio' ? 'MP3' : f.k === 'image' ? 'JPG' : 'MP4';
+        row.textContent = out + (f.q ? '  ·  ' + f.q : '') + (f.label ? '  ·  ' + f.label : '  ·  option ' + (i + 1));
         row.onclick = function () {
+          // always save as a normal file: video→MP4, audio→MP3, image→JPG
+          if (window.VPApp && VPApp.dlAs) { try { VPApp.dlAs(f.u, f.k); return; } catch (e) {} }
           try { var a = document.createElement('a'); a.href = f.u; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { location.href = f.u; }
         };
         list.appendChild(row);

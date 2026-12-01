@@ -2534,7 +2534,7 @@ public class MainActivity extends Activity {
             android.content.ContentValues cv = new android.content.ContentValues();
             cv.put(MediaStore.MediaColumns.DISPLAY_NAME, base + ".jpg");
             cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
-            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/VideoPlus");
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/VideoPlus");
             android.net.Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
             if (uri == null) return;
             java.io.OutputStream os = getContentResolver().openOutputStream(uri);

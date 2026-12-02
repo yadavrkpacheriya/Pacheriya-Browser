@@ -15,12 +15,15 @@
       'body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}';
     function fixViewport() {
       try {
-        var mvp = document.querySelector('meta[name="viewport" i]');
-        var want = 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes';
-        if (!mvp) { mvp = document.createElement('meta'); mvp.name = 'viewport'; (document.head || document.documentElement).appendChild(mvp); }
-        var c = (mvp.getAttribute('content') || '');
-        // only override when the page tried to force a fixed/too-wide width
-        if (!/width\s*=\s*device-width/i.test(c) || /width\s*=\s*\d{3,}/i.test(c)) mvp.setAttribute('content', want);
+        var want = 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, shrink-to-fit=no';
+        // Remove any extra viewport metas the page added, then force ours. Always
+        // in phone mode (not only when a wide one is seen) - that is what keeps
+        // the layout exactly screen-wide with no blank strip.
+        var all = document.querySelectorAll('meta[name="viewport" i]');
+        for (var i = 1; i < all.length; i++) { try { all[i].parentNode.removeChild(all[i]); } catch (e) {} }
+        var mvp = all[0];
+        if (!mvp) { mvp = document.createElement('meta'); mvp.setAttribute('name', 'viewport'); (document.head || document.documentElement).appendChild(mvp); }
+        if (mvp.getAttribute('content') !== want) mvp.setAttribute('content', want);
       } catch (e) {}
     }
     function addClamp() {

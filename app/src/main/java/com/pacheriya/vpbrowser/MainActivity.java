@@ -868,11 +868,11 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(!sp.getBoolean("autoplay", false));
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
-        // Fit pages to the screen width. useWideViewPort=false means WebView
-        // ignores a page viewport wider than the screen (the blank-strip cause);
-        // vp-core.js also forces width=device-width. overviewMode scales any
-        // remaining wide layout down to fit.
-        s.setUseWideViewPort(false);
+        // Fit pages to the screen width. wideViewPort=true makes WebView honour
+        // the page's viewport meta; vp-core.js forces that meta to
+        // width=device-width on every page (phone mode), so the page lays out at
+        // exactly screen width - full width, no shrink, no blank strip.
+        s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setGeolocationEnabled(true);
         s.setBuiltInZoomControls(true);

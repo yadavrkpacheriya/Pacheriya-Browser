@@ -269,7 +269,7 @@
     '#vp-panel label{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:#cfd3df}#vp-panel label span{width:78px}' +
     '#vp-panel input[type=range]{flex:1;accent-color:#d9b45a}' +
     '#vp-bar{position:fixed;display:none;align-items:center;gap:8px;background:#000c;color:#fff;padding:4px 10px;border-radius:12px;font-size:13px;box-sizing:border-box;z-index:2147483647;touch-action:none}#vp-bar input{flex:1;min-width:0;height:30px;accent-color:#d9b45a}#vp-bar b{font-size:20px;padding:2px 6px}#vp-bar.vp-s{padding:0 8px;gap:5px;font-size:11px;border-radius:8px}#vp-bar.vp-s input{height:18px}#vp-bar.vp-s b{font-size:13px;padding:0 3px}' +
-    '#vp-cap{position:fixed;left:50%;bottom:14%;transform:translateX(-50%);max-width:90vw;text-align:center;background:#000b;color:#fff;padding:6px 12px;border-radius:8px;font-size:17px;line-height:1.3;display:none;pointer-events:none;z-index:2147483647}' +
+    '#vp-cap{position:fixed;left:50%;bottom:20%;transform:translateX(-50%);max-width:92vw;text-align:center;background:#000d;color:#fff;padding:7px 14px;border-radius:8px;font-size:18px;line-height:1.35;display:none;pointer-events:none;z-index:2147483647;text-shadow:0 1px 3px #000}' +
     '#vp-hud{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#000a;color:#fff;padding:9px 16px;border-radius:12px;font-size:18px;display:none;z-index:2147483647}</style>' +
     '<button id="vp-fab" title="Video Plus">\uD83C\uDFAC</button>' +
     '<div id="vp-panel"></div><div id="vp-hud"></div><div id="vp-cap"></div><div id="vp-bar"><b id="vp-bpp">\u23EF</b><span id="vp-bc">0:00</span><input id="vp-br" type="range" min="0" max="1000" value="0"><span id="vp-bd">0:00</span><b id="vp-brot" title="Rotate">\u27F3</b><b id="vp-bfs" title="Fullscreen / exit">\u26F6</b></div>';
@@ -630,8 +630,15 @@
     var tr = v.addTextTrack('subtitles', 'AI English', 'en'); tr.mode = 'showing'; tr.__vpLift = true;
     var sp = AC.createScriptProcessor(4096, 1, 1), ratio = AC.sampleRate / 16000, parts = [], len = 0, t0 = 0, busy = false, queue = [], ready = false, capT, run = 0, quiet = 0, lastTx = '', model = S.model || 'base';
     sub = { w: w, sp: sp, v: v, tr: tr }; subSt = 'loading ' + model + ' engine...';
-    var cap = $('#vp-cap');
-    function show(t) { cap.textContent = t; cap.style.display = 'block'; clearTimeout(capT); capT = setTimeout(function () { cap.style.display = 'none'; }, 7000); }
+    var cap = $('#vp-cap'), gotCue = false;
+    function show(t) { gotCue = true; cap.textContent = t; cap.style.display = 'block'; clearTimeout(capT); capT = setTimeout(function () { cap.style.display = 'none'; }, 7000); }
+    // Until the first real caption appears, show the engine's status in the same
+    // box, so captions-on never looks like nothing is happening.
+    var statusIv = setInterval(function () {
+      if (!sub) { clearInterval(statusIv); return; }
+      if (gotCue) return;
+      cap.textContent = 'Subtitles: ' + subSt; cap.style.display = 'block';
+    }, 1000);
     function pump() { if (busy || !ready || !queue.length) return; var j = queue.shift(); busy = true; subSt = 'translating (' + queue.length + ' waiting)'; w.postMessage({ t: 'go', a: j.a, t0: j.t0 }, [j.a.buffer]); }
     w.onerror = function () { subOff('blocked by this site security (or no internet)'); say('Subtitle engine could not start', 3000); };
     w.onmessage = function (e) {
@@ -1011,14 +1018,29 @@
       st.left = l + 'px'; st.right = 'auto'; st.width = w + 'px'; st.bottom = 'auto'; st.top = tp + 'px';
     }
   }
+  // While OUR richer bar is up we hide the video's own native controls, so the
+  // user never sees two bars at once (the double-menu in the screenshot).
+  function nativeControls(v, on) {
+    try {
+      if (!v) return;
+      if (on) { if (v.__vpHadCtl) v.controls = true; }
+      else { v.__vpHadCtl = v.controls; if (v.controls) v.controls = false; }
+    } catch (e) {}
+  }
+  function hideBar() {
+    if (barEl.style.display === 'none') return;
+    barEl.style.display = 'none';
+    nativeControls(barV, true);   // give the site's controls back
+  }
   function showBar(v, ms) {
     if (!v) return; barV = v; barPlace(v); barEl.style.display = 'flex'; barUpdate();
-    clearTimeout(barT); barT = setTimeout(function () { if (!barDrag) barEl.style.display = 'none'; }, ms || 4500);
+    nativeControls(v, false);     // suppress the site's own bar while ours shows
+    clearTimeout(barT); barT = setTimeout(function () { if (!barDrag) hideBar(); }, ms || 4500);
   }
   setInterval(function () {
     if (barEl.style.display !== 'flex' || !barV) return;
     var r = barV.getBoundingClientRect();
-    if (r.bottom < 40 || r.top > innerHeight - 40) { if (!barDrag) barEl.style.display = 'none'; return; }
+    if (r.bottom < 40 || r.top > innerHeight - 40) { if (!barDrag) hideBar(); return; }
     barPlace(barV);
   }, 120);
   barR.addEventListener('input', function () { barDrag = true; var v = barV; if (v && isFinite(v.duration)) { v.currentTime = barR.value / 1000 * v.duration; barUpdate(); } showBar(v, 6000); });

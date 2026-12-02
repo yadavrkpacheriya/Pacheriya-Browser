@@ -1598,7 +1598,10 @@ public class MainActivity extends Activity {
         String host = null; try { host = Uri.parse(t.url == null ? "" : t.url).getHost(); } catch (Throwable e) {}
         if (m == 3 && isLocalHost(host)) s.setUserAgentString(camUa);
         else s.setUserAgentString(uaFor(m));
-        s.setLoadWithOverviewMode(deskLayout);
+        // Desktop mode needs a wide viewport; phone mode must NOT (that is the
+        // blank-strip cause). Keep the two in step with the chosen identity.
+        s.setUseWideViewPort(deskLayout);
+        s.setLoadWithOverviewMode(true);
     }
 
     private void pickIdentity() {
@@ -1782,6 +1785,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String pre(String host) { return topOrigins(host); }
         @JavascriptInterface public boolean prev() { return autoPrev; }
         @JavascriptInterface public boolean pic() { return picTr; }
+        /** True when THIS tab is in desktop mode — vp-core.js then skips the
+         *  fit-to-screen width clamp so desktop layout can render wide. */
+        @JavascriptInterface public boolean deskMode() { return (t.uaMode >= 0 ? t.uaMode : uaMode) == 1; }
         @JavascriptInterface public void ocr(final int id, final String url) {
             if (!picTr || url == null || url.length() > 3000 || !(url.startsWith("https://") || url.startsWith("http://"))) return;
             final String ref = t.url != null && t.url.startsWith("http") ? t.url : null;
@@ -2256,16 +2262,26 @@ public class MainActivity extends Activity {
             ui.post(new Runnable() { public void run() {
                 try {
                     org.json.JSONArray arr = new org.json.JSONArray(json);
-                    t.entries.clear();
+                    // MERGE, never clear: the media sniffer (addMedia) also fills
+                    // t.entries with the real playing stream, often a blob/HLS the
+                    // DOM scan can't see. Drop only the PREVIOUS finder entries, keep
+                    // every sniffer entry, then add finder URLs not already present.
+                    for (java.util.Iterator<Entry> it = t.entries.iterator(); it.hasNext(); ) {
+                        Entry e = it.next();
+                        if (e.opts != null && e.opts.size() == 1 && e.opts.get(0).finder) it.remove();
+                    }
+                    java.util.HashSet<String> have = new java.util.HashSet<String>();
+                    for (Entry e : t.entries) if (e.url != null) have.add(e.url);
                     for (int i = 0; i < arr.length(); i++) {
                         org.json.JSONObject o = arr.getJSONObject(i);
-                        String u = o.optString("u", ""); if (u.isEmpty()) continue;
+                        String u = o.optString("u", ""); if (u.isEmpty() || have.contains(u)) continue;
+                        have.add(u);
                         String k = o.optString("k", "video");
                         String q = o.optString("q", ""), lbl = o.optString("label", "");
                         Opt op = new Opt();
                         op.url = u; op.hls = u.contains(".m3u8"); op.tag = k; op.finder = true;
                         String out = "audio".equals(k) ? "MP3" : "image".equals(k) ? "JPG" : "MP4";
-                        op.label = out + (q.isEmpty() ? "" : "  ·  " + q) + (lbl.isEmpty() ? "  ·  option " + (i + 1) : "  ·  " + lbl);
+                        op.label = out + (q.isEmpty() ? "" : "  ·  " + q) + (lbl.isEmpty() ? "" : "  ·  " + lbl);
                         Entry e = new Entry(); e.url = u; e.opts = new java.util.ArrayList<Opt>(); e.opts.add(op);
                         t.entries.add(e);
                     }

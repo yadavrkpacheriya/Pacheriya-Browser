@@ -7,6 +7,10 @@
      device width and strip any horizontal overflow, at document start and
      again whenever the layout changes. */
   try {
+    // skip entirely in desktop mode — there a wide layout is intended
+    var deskMode = false;
+    try { deskMode = !!(window.VPApp && VPApp.deskMode && VPApp.deskMode()); } catch (e) {}
+    if (deskMode) throw 'desktop';   // jumps to the catch, leaves the page wide
     var clampCss = 'html{max-width:100vw!important;overflow-x:hidden!important}' +
       'body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}';
     function fixViewport() {

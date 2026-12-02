@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
     }
 
-    static class Opt { String label; String url; boolean hls; String tag = "video"; }
+    static class Opt { String label; String url; boolean hls; String tag = "video"; boolean finder; }
     static class Entry { String url; boolean hidden; List<Opt> opts; }
 
     private final ArrayList<Tab> tabs = new ArrayList<Tab>();
@@ -868,14 +868,17 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(!sp.getBoolean("autoplay", false));
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
-        s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);   // scale a wide/fixed-width page down to fit the screen (fixes the blank strip on one side)
+        // Fit pages to the screen width. useWideViewPort=false means WebView
+        // ignores a page viewport wider than the screen (the blank-strip cause);
+        // vp-core.js also forces width=device-width. overviewMode scales any
+        // remaining wide layout down to fit.
+        s.setUseWideViewPort(false);
+        s.setLoadWithOverviewMode(true);
         s.setGeolocationEnabled(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setUserAgentString(uaFor(uaMode));
-        s.setLoadWithOverviewMode(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.addJavascriptInterface(new Bridge(t), "VPApp");
@@ -2246,6 +2249,30 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) { toast("Could not start the download"); }
             } });
         }
+        // vp-core.js hands the page's downloadable sources here. We store them on
+        // the tab and show the count on the NATIVE toolbar icon — no page/tab space.
+        @JavascriptInterface public void dlFound(final String json) {
+            if (json == null) return;
+            ui.post(new Runnable() { public void run() {
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray(json);
+                    t.entries.clear();
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject o = arr.getJSONObject(i);
+                        String u = o.optString("u", ""); if (u.isEmpty()) continue;
+                        String k = o.optString("k", "video");
+                        String q = o.optString("q", ""), lbl = o.optString("label", "");
+                        Opt op = new Opt();
+                        op.url = u; op.hls = u.contains(".m3u8"); op.tag = k; op.finder = true;
+                        String out = "audio".equals(k) ? "MP3" : "image".equals(k) ? "JPG" : "MP4";
+                        op.label = out + (q.isEmpty() ? "" : "  ·  " + q) + (lbl.isEmpty() ? "  ·  option " + (i + 1) : "  ·  " + lbl);
+                        Entry e = new Entry(); e.url = u; e.opts = new java.util.ArrayList<Opt>(); e.opts.add(op);
+                        t.entries.add(e);
+                    }
+                    refreshBadge();
+                } catch (Throwable e) { /* ignore malformed */ }
+            } });
+        }
         @JavascriptInterface public void trAsync(final int id, final String text, final String tl) {
             new Thread(new Runnable() {
                 public void run() {
@@ -2392,7 +2419,10 @@ public class MainActivity extends Activity {
                 r.setTextSize(15);
                 r.setPadding(dp(20), dp(13), dp(16), dp(13));
                 r.setBackgroundColor(0xFF24242B);
-                r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startOpt(t, o); } });
+                r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                    if (o.finder) { t.panelOpen = false; rebuildPanel(); new Bridge(t).dlAs(o.url, o.tag); }
+                    else startOpt(t, o);
+                } });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.topMargin = 1;
                 dlList.addView(r, lp);

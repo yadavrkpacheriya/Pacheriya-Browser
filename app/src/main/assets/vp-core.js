@@ -1,5 +1,36 @@
 (function () {
   if (window.__vpCore) return; window.__vpCore = 1;
+  /* ---- fit page to screen width (kills the blank strip on one side) ----
+     Some sites declare a viewport wider than the phone (width=1024) or set a
+     fixed min-width on <html>/<body>, so WebView renders a dead strip on one
+     edge. Chrome ignores that; we force the page's own width to the real
+     device width and strip any horizontal overflow, at document start and
+     again whenever the layout changes. */
+  try {
+    var clampCss = 'html{max-width:100vw!important;overflow-x:hidden!important}' +
+      'body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}';
+    function fixViewport() {
+      try {
+        var mvp = document.querySelector('meta[name="viewport" i]');
+        var want = 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes';
+        if (!mvp) { mvp = document.createElement('meta'); mvp.name = 'viewport'; (document.head || document.documentElement).appendChild(mvp); }
+        var c = (mvp.getAttribute('content') || '');
+        // only override when the page tried to force a fixed/too-wide width
+        if (!/width\s*=\s*device-width/i.test(c) || /width\s*=\s*\d{3,}/i.test(c)) mvp.setAttribute('content', want);
+      } catch (e) {}
+    }
+    function addClamp() {
+      try {
+        if (document.getElementById('__vpClamp')) return;
+        var s = document.createElement('style'); s.id = '__vpClamp'; s.textContent = clampCss;
+        (document.head || document.documentElement).appendChild(s);
+      } catch (e) {}
+    }
+    fixViewport(); addClamp();
+    document.addEventListener('DOMContentLoaded', function () { fixViewport(); addClamp(); });
+    // some sites rewrite the viewport meta after load — re-assert a few times
+    var vn = 0, vi = setInterval(function () { fixViewport(); addClamp(); if (++vn > 8) clearInterval(vi); }, 1000);
+  } catch (e) {}
   /* ---- anti "disable your ad blocker" wall ----
      Keep blocking the real ads, but make the detector think ads loaded, so the video still plays.
      This fakes the signals sites test (bait element size, detector flags, FuckAdBlock/BlockAdBlock) and
@@ -344,13 +375,15 @@
   } catch (e) {}
 })();
 
-/* ---- compact download finder ----
-   Collapsed by default: a small pill at the top showing just "⬇ N" (how many downloadable files were found).
-   Tap it to expand the list; tap a row to download. Never covers the screen on its own. */
+/* ---- download finder (reports to the NATIVE toolbar icon) ----
+   Scans the page for downloadable video/audio/image sources and hands the list
+   to the native side via VPApp.dlFound(json). The count shows on the toolbar
+   download icon (dlIcon/dlBadge); tapping it opens the native list. This script
+   draws NOTHING on the page, so it never takes page or tab space — like Chrome. */
 (function () {
   try {
     if (window !== window.top || window.__vpDlF) return; window.__vpDlF = 1;
-    var found = [], seen = {}, pill, list, open = false;
+    var found = [], seen = {};
     function human(b) { return b >= 1048576 ? (b / 1048576).toFixed(0) + ' MB' : b >= 1024 ? (b / 1024).toFixed(0) + ' KB' : ''; }
     function qual(u) { var m = /(\d{3,4})p/.exec(u) || /[_\-\/](\d{3,4})[_\-\.]/.exec(u); return m ? m[1] + 'p' : ''; }
     function kindOf(u) {
@@ -377,40 +410,21 @@
         [].forEach.call(document.querySelectorAll('img'), function (im) { try { if (im.naturalWidth >= 400 && im.naturalHeight >= 400) add(im.currentSrc || im.src); } catch (e) {} });
       } catch (e) {}
     }
+    // No floating pill. We hand the found sources to the NATIVE toolbar icon
+    // (dlIcon/dlBadge in MainActivity) so it never takes any page/tab space —
+    // exactly like Chrome's own download counter in the toolbar.
+    var lastSent = '';
     function render() {
       if (!found.length) return;
-      if (!pill) {
-        pill = document.createElement('div');
-        pill.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483646;background:#14161cf0;color:#E2B33C;border:1px solid #E2B33C;border-radius:16px;padding:6px 12px;font:600 13px system-ui,sans-serif;box-shadow:0 2px 8px #0008;cursor:pointer;max-width:92vw';
-        list = document.createElement('div');
-        list.style.cssText = 'display:none;margin-top:6px;max-height:46vh;overflow:auto;background:#14161cf7;border-radius:12px;padding:6px';
-        pill.appendChild(list);
-        pill.onclick = function (e) { if (e.target === list || list.contains(e.target)) return; open = !open; draw(); };
-        document.body.appendChild(pill);
-      }
-      draw();
-    }
-    function draw() {
-      // the header line always shows the count; the list only shows when opened
-      pill.firstChild && pill.firstChild.nodeType === 3 && pill.removeChild(pill.firstChild);
-      var head = pill.__h || (pill.__h = document.createTextNode(''));
-      head.textContent = '⬇ ' + found.length + ' download' + (found.length > 1 ? 's' : '') + (open ? '  ▲' : '  ▼');
-      if (head.parentNode !== pill) pill.insertBefore(head, list);
-      list.style.display = open ? 'block' : 'none';
-      if (!open) return;
-      list.innerHTML = '';
-      found.forEach(function (f, i) {
-        var row = document.createElement('div');
-        row.style.cssText = 'padding:9px 8px;border-bottom:1px solid #2a2e38;color:#fff;font:13px system-ui;cursor:pointer;white-space:nowrap';
-        var out = f.k === 'audio' ? 'M4A' : f.k === 'image' ? 'JPG' : 'MP4';
-        row.textContent = out + (f.q ? '  ·  ' + f.q : '') + (f.label ? '  ·  ' + f.label : '  ·  option ' + (i + 1));
-        row.onclick = function () {
-          // always save as a normal file: video→MP4, audio→MP3, image→JPG
-          if (window.VPApp && VPApp.dlAs) { try { VPApp.dlAs(f.u, f.k); return; } catch (e) {} }
-          try { var a = document.createElement('a'); a.href = f.u; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { location.href = f.u; }
-        };
-        list.appendChild(row);
-      });
+      try {
+        var out = found.map(function (f) {
+          return { u: f.u, k: f.k, q: f.q || '', label: f.label || '' };
+        });
+        var json = JSON.stringify(out);
+        if (json === lastSent) return;      // nothing new, don't spam the bridge
+        lastSent = json;
+        if (window.VPApp && VPApp.dlFound) VPApp.dlFound(json);
+      } catch (e) {}
     }
     var n = 0, iv = setInterval(function () { scanDom(); if (++n > 20) clearInterval(iv); }, 1500);
     document.addEventListener('DOMContentLoaded', scanDom);

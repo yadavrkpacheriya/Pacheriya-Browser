@@ -272,7 +272,7 @@
     '#vp-cap{position:fixed;left:50%;bottom:14%;transform:translateX(-50%);max-width:90vw;text-align:center;background:#000b;color:#fff;padding:6px 12px;border-radius:8px;font-size:17px;line-height:1.3;display:none;pointer-events:none;z-index:2147483647}' +
     '#vp-hud{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#000a;color:#fff;padding:9px 16px;border-radius:12px;font-size:18px;display:none;z-index:2147483647}</style>' +
     '<button id="vp-fab" title="Video Plus">\uD83C\uDFAC</button>' +
-    '<div id="vp-panel"></div><div id="vp-hud"></div><div id="vp-cap"></div><div id="vp-bar"><b id="vp-bpp">\u23EF</b><span id="vp-bc">0:00</span><input id="vp-br" type="range" min="0" max="1000" value="0"><span id="vp-bd">0:00</span></div>';
+    '<div id="vp-panel"></div><div id="vp-hud"></div><div id="vp-cap"></div><div id="vp-bar"><b id="vp-bpp">\u23EF</b><span id="vp-bc">0:00</span><input id="vp-br" type="range" min="0" max="1000" value="0"><span id="vp-bd">0:00</span><b id="vp-brot" title="Rotate">\u27F3</b><b id="vp-bfs" title="Fullscreen / exit">\u26F6</b></div>';
   document.documentElement.appendChild(root);
   /* lift video captions off the very bottom edge so they are not clipped in fullscreen/landscape */
   try {
@@ -1024,6 +1024,34 @@
   barR.addEventListener('input', function () { barDrag = true; var v = barV; if (v && isFinite(v.duration)) { v.currentTime = barR.value / 1000 * v.duration; barUpdate(); } showBar(v, 6000); });
   barR.addEventListener('change', function () { barDrag = false; });
   $('#vp-bpp').onclick = function () { var v = barV; if (v) { v.paused ? v.play() : v.pause(); showBar(v); } };
+  // Rotate button on the bar: toggle the WHOLE browser between forced landscape
+  // and auto, using the app's real orientation lock (same path as the panel).
+  $('#vp-brot').onclick = function (e) {
+    e.stopPropagation();
+    var landed = false;
+    try { landed = !!(window.VPApp && VPApp.orientGet && VPApp.orientGet() === 1); } catch (x) {}
+    try {
+      if (window.VPApp && VPApp.orientSet) { VPApp.orientSet(landed ? 0 : 1); say(landed ? 'Rotation: auto' : 'Rotation: landscape'); }
+      else say('Needs the Video Plus Browser app');
+    } catch (x) { say('Needs the Video Plus Browser app'); }
+    if (barV) showBar(barV, 4000);
+  };
+  // Fullscreen / exit button on the bar: enter fullscreen on the player box, or
+  // if already fullscreen (or force-rotated) exit cleanly and drop the lock.
+  $('#vp-bfs').onclick = function (e) {
+    e.stopPropagation();
+    var v = barV || target();
+    if (document.fullscreenElement || rot) {
+      unrot();
+      try { (document.exitFullscreen || document.webkitExitFullscreen || function () {}).call(document); } catch (x) {}
+      try { if (window.VPApp && VPApp.orientSet) VPApp.orientSet(0); } catch (x) {}
+      say('Exited fullscreen');
+    } else if (v) {
+      var box = playerBox(v), fn = box.requestFullscreen || box.webkitRequestFullscreen || box.mozRequestFullScreen;
+      try { var pr = fn.call(box); if (pr && pr.catch) pr.catch(function () { say('Fullscreen blocked'); }); } catch (x) { say('Fullscreen blocked'); }
+    } else { say('No video found'); }
+    if (barV) showBar(barV, 4000);
+  };
   document.addEventListener('timeupdate', function (e) { if (e.target === barV && barEl.style.display === 'flex') barUpdate(); }, true);
   document.addEventListener('touchstart', function (e) { var t = e.touches[0]; tap = (e.touches.length === 1 && t) ? { x: t.clientX, y: t.clientY, t: Date.now(), in: root.contains(e.target) } : null; }, { passive: true, capture: true });
   document.addEventListener('touchend', function (e) {

@@ -30,10 +30,23 @@
         (document.head || document.documentElement).appendChild(s);
       } catch (e) {}
     }
-    fixViewport(); addClamp();
-    document.addEventListener('DOMContentLoaded', function () { fixViewport(); addClamp(); });
+    // The clamp's overflow-x:hidden would CLIP the player's force-rotated video
+    // (it is sized 100vh x 100vw and shifted off-box) and is pointless in
+    // fullscreen. Disable it whenever we are fullscreen or landscape-rotated.
+    function syncClamp() {
+      try {
+        var s = document.getElementById('__vpClamp');
+        var off = !!document.fullscreenElement || innerWidth > innerHeight;
+        if (off) { if (s) s.disabled = true; }
+        else { if (!s) addClamp(); s = document.getElementById('__vpClamp'); if (s) s.disabled = false; }
+      } catch (e) {}
+    }
+    fixViewport(); addClamp(); syncClamp();
+    document.addEventListener('DOMContentLoaded', function () { fixViewport(); addClamp(); syncClamp(); });
+    document.addEventListener('fullscreenchange', syncClamp, true);
+    window.addEventListener('resize', syncClamp);
     // some sites rewrite the viewport meta after load — re-assert a few times
-    var vn = 0, vi = setInterval(function () { fixViewport(); addClamp(); if (++vn > 8) clearInterval(vi); }, 1000);
+    var vn = 0, vi = setInterval(function () { fixViewport(); addClamp(); syncClamp(); if (++vn > 8) clearInterval(vi); }, 1000);
   } catch (e) {}
   /* ---- anti "disable your ad blocker" wall ----
      Keep blocking the real ads, but make the detector think ads loaded, so the video still plays.

@@ -1,5 +1,11 @@
 (function () {
   if (window.__vpCore) return; window.__vpCore = 1;
+  /* ---- NEVER touch sign-in / identity pages ----
+     The native side sets window.__vpSkip on Google/MS/Apple/OAuth/SSO hosts.
+     Injecting anything (viewport rewrite, anti-adblock shim, player) breaks the
+     fragile iframe + postMessage + redirect handshake and leaves a blank stuck
+     page (e.g. accounts.google.com/gsi/transform). So we do nothing there. */
+  if (window.__vpSkip) return;
   /* ---- fit page to screen width (kills the blank strip on one side) ----
      Some sites declare a viewport wider than the phone (width=1024) or set a
      fixed min-width on <html>/<body>, so WebView renders a dead strip on one

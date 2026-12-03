@@ -340,7 +340,16 @@ public class MainActivity extends Activity {
         // off globally), the player's OWN ad-blocking (the part anti-adblock walls detect) follows it, so the video
         // controls still work everywhere without the script looking like an ad blocker to the page.
         String adFlag = "(function(){try{window.__vpAdblock=" + (adblock ? "true" : "false") + ";}catch(e){}})();";
-        injected = adFlag + "\n" + asset("vp-core.js") + "\n" + css + "\n" + vp;
+        // Mark sign-in / identity pages so NONE of our scripts (core, cosmetic
+        // css, player) run on them - injecting anything breaks Google/MS/Apple
+        // OAuth redirects and leaves a blank stuck page (e.g. /gsi/transform).
+        String authGate = "(function(){try{var h=(location.hostname||'').toLowerCase(),p=(location.pathname||'').toLowerCase();"
+            + "var A=['accounts.google.com','accounts.youtube.com','gds.google.com','login.microsoftonline.com','login.live.com','login.microsoft.com','appleid.apple.com','oauth','auth0.com','okta.com','accounts.spotify.com','auth.','signin.'];"
+            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||/\\/(gsi|oauth|oauth2|signin|sign_in|sso|saml|authorize)(\\/|$|\\?)/.test(p);"
+            + "}catch(e){window.__vpSkip=false;}})();";
+        // guard css + player IIFEs so they also no-op on auth pages
+        String g = "if(!window.__vpSkip){", gz = "}\n";
+        injected = adFlag + "\n" + authGate + "\n" + asset("vp-core.js") + "\n" + g + css + gz + g + vp + gz;
 
         String ua = WebSettings.getDefaultUserAgent(this);
         defaultUa = ua.replace("; wv", "").replaceAll("Version/\\d+\\.\\d+ ", "");

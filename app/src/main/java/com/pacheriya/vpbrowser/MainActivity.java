@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         boolean panelOpen, autoShown;
         long navOkUntil;   // a user-started navigation: its own redirect chain is allowed until this time
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
+        boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
     }
 
     static class Opt { String label; String url; boolean hls; String tag = "video"; boolean finder; }
@@ -1645,7 +1646,8 @@ public class MainActivity extends Activity {
             "▶ Autoplay videos: " + (sp.getBoolean("autoplay", false) ? "ON" : "off (wait for tap)"),
             "Check for update",
             "Clear browsing data",
-            (curHostAllowsAds() ? "🚫 Block ads on this site again" : "▶ Allow ads on this site (for sites that demand it)")
+            (curHostAllowsAds() ? "🚫 Block ads on this site again" : "▶ Allow ads on this site (for sites that demand it)"),
+            "🧪 Clean mode (this tab): " + (cur != null && cur.clean ? "ON" : "off")
         };
         new AlertDialog.Builder(this).setTitle("Settings")
             .setItems(items, new DialogInterface.OnClickListener() {
@@ -1712,6 +1714,9 @@ public class MainActivity extends Activity {
                         case 15:
                             toggleAdsThisSite();
                             return;
+                        case 16:
+                            toggleClean();
+                            return;
                     }
                     showSettings();
                 }
@@ -1753,6 +1758,21 @@ public class MainActivity extends Activity {
             }
         }
         toast(scripts ? "Video Plus scripts on" : "Video Plus scripts off");
+        cur.wv.reload();
+    }
+
+    /** Clean mode (this tab only): turn OFF all Video Plus injection AND the ad
+     *  blocker for the current tab, then reload. A diagnostic: if a page works in
+     *  clean mode but not normally, the browser's own scripts are the cause. */
+    private void toggleClean() {
+        if (cur == null) return;
+        cur.clean = !cur.clean;
+        if (cur.clean) {
+            if (cur.sh != null) { cur.sh.remove(); cur.sh = null; }   // stop injecting the bundle on this tab
+        } else if (scripts && cur.sh == null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            cur.sh = WebViewCompat.addDocumentStartJavaScript(cur.wv, injected, Collections.singleton("*"));
+        }
+        toast(cur.clean ? "Clean mode ON for this tab (no scripts, no ad blocker) — reloading" : "Clean mode off — reloading");
         cur.wv.reload();
     }
 
@@ -2612,7 +2632,7 @@ public class MainActivity extends Activity {
     private boolean own(String u) { return u != null && (u.startsWith("file:///android_asset/") || u.startsWith("https://appassets.androidplatform.net/assets/")); }
 
     /** True when the ad blocker should run for this tab (global switch on AND this site is not on the per-site allow list). */
-    private boolean ab(Tab t) { return adblock && (t == null || !t.adOff); }
+    private boolean ab(Tab t) { return adblock && (t == null || (!t.adOff && !t.clean)); }
     private boolean curHostAllowsAds() { return cur != null && adAllowed(hostOf(cur.url)); }
     /** Toggle the current site on/off the ad-blocker allow list. */
     private void toggleAdsThisSite() {

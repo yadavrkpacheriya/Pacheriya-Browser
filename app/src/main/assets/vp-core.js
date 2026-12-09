@@ -36,10 +36,16 @@
     var deskMode = false;
     try { deskMode = !!(window.VPApp && VPApp.deskMode && VPApp.deskMode()); } catch (e) {}
     if (deskMode) throw 'desktop';   // jumps to the catch, leaves the page wide
+    // Skip the viewport/overflow clamp on pages with a captcha. Rewriting the
+    // viewport meta and forcing overflow-x:hidden can break the page's own
+    // scrolling and trip Cloudflare Turnstile's tamper check -> "Verification
+    // failed". Leave these pages exactly as the site built them.
+    function hasCaptcha() { try { return !!document.querySelector(capSel); } catch (e) { return false; } }
     var clampCss = 'html{max-width:100vw!important;overflow-x:hidden!important}' +
       'body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}';
     function fixViewport() {
       try {
+        if (hasCaptcha()) return;   // leave captcha pages untouched
         var want = 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, shrink-to-fit=no';
         // Remove any extra viewport metas the page added, then force ours. Always
         // in phone mode (not only when a wide one is seen) - that is what keeps
@@ -53,7 +59,9 @@
     }
     function addClamp() {
       try {
-        if (document.getElementById('__vpClamp')) return;
+        var old = document.getElementById('__vpClamp');
+        if (hasCaptcha()) { if (old) old.parentNode.removeChild(old); return; }  // never clamp a captcha page
+        if (old) return;
         var s = document.createElement('style'); s.id = '__vpClamp'; s.textContent = clampCss;
         (document.head || document.documentElement).appendChild(s);
       } catch (e) {}

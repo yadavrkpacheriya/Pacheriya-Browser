@@ -1769,8 +1769,14 @@ public class MainActivity extends Activity {
         cur.clean = !cur.clean;
         if (cur.clean) {
             if (cur.sh != null) { cur.sh.remove(); cur.sh = null; }   // stop injecting the bundle on this tab
-        } else if (scripts && cur.sh == null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            cur.sh = WebViewCompat.addDocumentStartJavaScript(cur.wv, injected, Collections.singleton("*"));
+            cur.swipeOff = true;                                       // keep pull-to-refresh off (the scroll-intercept layer)
+            if (cur.swipe != null) cur.swipe.setEnabled(false);
+        } else {
+            cur.swipeOff = false;
+            if (cur.swipe != null) cur.swipe.setEnabled(true);
+            if (scripts && cur.sh == null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                cur.sh = WebViewCompat.addDocumentStartJavaScript(cur.wv, injected, Collections.singleton("*"));
+            }
         }
         toast(cur.clean ? "Clean mode ON for this tab (no scripts, no ad blocker) — reloading" : "Clean mode off — reloading");
         cur.wv.reload();

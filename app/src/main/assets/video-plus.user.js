@@ -1126,8 +1126,11 @@
     // Only swap the gesture axes when WE css-rotated the page but the device is still physically portrait.
     // If the device/player is really in landscape (Prime, YouTube, phone turned), coordinates are already correct — no swap.
     var swap = rot && innerHeight > innerWidth;
+    // lock = capture up/down for brightness/volume and block page scroll.
+    // ONLY in a real immersive session (fullscreen or we force-rotated). A wide
+    // inline video must NOT lock, or normal up/down page scrolling breaks.
     g = { v: h.v, r: h.r, x: t.clientX, y: t.clientY, mode: null, t0: h.v.currentTime, vol: h.v.volume, br: S.br, left: (swap ? (t.clientY - h.r.top) < h.r.height / 2 : (t.clientX - h.r.left) < h.r.width / 2), rot: swap, dt: 0, sys: -1,
-      lock: !!(document.fullscreenElement || rot || (h.r.width > h.r.height * 1.2 && h.r.height >= innerHeight * 0.4)) };
+      lock: !!(document.fullscreenElement || rot) };
     try { if (window.VPApp && VPApp.getVol) g.sys = VPApp.getVol(); } catch (e) {}
   }, { passive: true, capture: true });
   document.addEventListener('touchmove', function (e) {

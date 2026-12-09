@@ -6,6 +6,25 @@
      fragile iframe + postMessage + redirect handshake and leaves a blank stuck
      page (e.g. accounts.google.com/gsi/transform). So we do nothing there. */
   if (window.__vpSkip) return;
+  /* ---- don't let pull-to-refresh reload a page mid-verification ----
+     If the page embeds a Cloudflare Turnstile / reCAPTCHA / hCaptcha widget, a
+     stray downward swipe that triggers pull-to-refresh reloads the page and the
+     verification fails ("Verification failed / try again"). Turn pull-to-refresh
+     off while such a widget is present, and back on when it is gone. */
+  try {
+    var capSel = 'iframe[src*="challenges.cloudflare.com"],iframe[src*="recaptcha"],iframe[src*="hcaptcha"],.cf-turnstile,.g-recaptcha,.h-captcha,div[class*="turnstile"]';
+    var capOff = false;
+    function capCheck() {
+      try {
+        var has = !!document.querySelector(capSel);
+        if (has === capOff) return;
+        capOff = has;
+        if (window.VPApp && VPApp.swipeEnable) VPApp.swipeEnable(!has);
+      } catch (e) {}
+    }
+    document.addEventListener('DOMContentLoaded', capCheck);
+    var cn = 0, ci = setInterval(function () { capCheck(); if (++cn > 20) clearInterval(ci); }, 1000);
+  } catch (e) {}
   /* ---- fit page to screen width (kills the blank strip on one side) ----
      Some sites declare a viewport wider than the phone (width=1024) or set a
      fixed min-width on <html>/<body>, so WebView renders a dead strip on one

@@ -344,8 +344,9 @@ public class MainActivity extends Activity {
         // css, player) run on them - injecting anything breaks Google/MS/Apple
         // OAuth redirects and leaves a blank stuck page (e.g. /gsi/transform).
         String authGate = "(function(){try{var h=(location.hostname||'').toLowerCase(),p=(location.pathname||'').toLowerCase();"
-            + "var A=['accounts.google.com','accounts.youtube.com','gds.google.com','login.microsoftonline.com','login.live.com','login.microsoft.com','appleid.apple.com','oauth','auth0.com','okta.com','accounts.spotify.com','auth.','signin.'];"
-            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||/\\/(gsi|oauth|oauth2|signin|sign_in|sso|saml|authorize)(\\/|$|\\?)/.test(p);"
+            + "var A=['accounts.google.com','accounts.youtube.com','gds.google.com','login.microsoftonline.com','login.live.com','login.microsoft.com','appleid.apple.com','oauth','auth0.com','okta.com','accounts.spotify.com','auth.','signin.',"
+            + "'challenges.cloudflare.com','hcaptcha.com','.hcaptcha.com','recaptcha.net','www.google.com/recaptcha','turnstile'];"
+            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||/\\/(gsi|oauth|oauth2|signin|sign_in|sso|saml|authorize|recaptcha|turnstile|cdn-cgi\\/challenge)(\\/|$|\\?)/.test(p);"
             + "}catch(e){window.__vpSkip=false;}})();";
         // guard css + player IIFEs so they also no-op on auth pages
         String g = "if(!window.__vpSkip){", gz = "}\n";

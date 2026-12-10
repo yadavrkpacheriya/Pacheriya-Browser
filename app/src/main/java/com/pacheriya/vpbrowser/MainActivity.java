@@ -894,6 +894,14 @@ public class MainActivity extends Activity {
         s.setUserAgentString(uaFor(uaMode));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+        // --- smoothness / speed (helps every tier) ---
+        // Render a bit beyond the visible area so fast scrolling doesn't flash blank.
+        try { w.getSettings().setOffscreenPreRaster(true); } catch (Throwable e) {}
+        // Hardware-accelerated layer for the WebView = smoother scroll/zoom.
+        try { w.setLayerType(View.LAYER_TYPE_HARDWARE, null); } catch (Throwable e) {}
+        try { w.getSettings().setEnableSmoothTransition(true); } catch (Throwable e) {}
+        // Let the page tell the engine which hosts to pre-connect to (faster loads).
+        w.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         w.addJavascriptInterface(new Bridge(t), "VPApp");
 
         if (scripts && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {

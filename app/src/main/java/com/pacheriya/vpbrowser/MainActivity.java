@@ -1580,6 +1580,20 @@ public class MainActivity extends Activity {
             host.equals("github.com") || host.equals("gitlab.com") || host.equals("auth0.com") || host.endsWith(".auth0.com") ||
             host.equals("www.facebook.com") && false; // fb works in-webview; left for clarity
     }
+    /** TIER 1 - secure sites (banking, payments, government). Hardest safety:
+     *  no script injection, no ad blocking, nothing touched, so a bank page runs
+     *  byte-for-byte as the bank served it and no credential flow is disturbed. */
+    private boolean isSecureHost(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase();
+        String[] s = {".bank", "netbanking", "onlinesbi", "hdfcbank", "icicibank", "axisbank", "kotak",
+            "yesbank", "pnbindia", "bankofbaroda", "unionbankofindia", "idfcfirstbank",
+            "paytm", "phonepe", "razorpay", "payu", "billdesk", "npci", "upi", "mobikwik",
+            "paypal", "stripe.com", "checkout.", "payment",
+            ".gov.in", ".nic.in", "incometax", "gst.gov", "uidai", "digilocker", "irctc", "epfindia"};
+        for (String x : s) if (h.contains(x)) return true;
+        return false;
+    }
     /** Open a URL in a Chrome Custom Tab (a real Chrome surface) so provider sign-in works; returns false if it can't. */
     private boolean openInCustomTab(String url) {
         // avoid loops: don't re-divert within 2s
@@ -2671,7 +2685,12 @@ public class MainActivity extends Activity {
     private boolean own(String u) { return u != null && (u.startsWith("file:///android_asset/") || u.startsWith("https://appassets.androidplatform.net/assets/")); }
 
     /** True when the ad blocker should run for this tab (global switch on AND this site is not on the per-site allow list). */
-    private boolean ab(Tab t) { return adblock && (t == null || (!t.adOff && !t.clean)); }
+    private boolean ab(Tab t) {
+        if (t != null && (t.adOff || t.clean)) return false;
+        // TIER 1: never ad-block on secure sites (bank/payment/gov) - leave them untouched.
+        if (t != null && (isSecureHost(t.pageHost) || isSecureHost(hostOf(t.url)))) return false;
+        return adblock;
+    }
     private boolean curHostAllowsAds() { return cur != null && adAllowed(hostOf(cur.url)); }
     /** Toggle the current site on/off the ad-blocker allow list. */
     private void toggleAdsThisSite() {

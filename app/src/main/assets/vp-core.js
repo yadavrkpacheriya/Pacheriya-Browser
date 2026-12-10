@@ -6,6 +6,19 @@
      fragile iframe + postMessage + redirect handshake and leaves a blank stuck
      page (e.g. accounts.google.com/gsi/transform). So we do nothing there. */
   if (window.__vpSkip) return;
+  /* Shared: is there a real, sized <video> on this page right now? Everything
+     heavy (viewport clamp, anti-adblock shim) stays dormant until this is true,
+     so plain pages behave exactly like a clean browser. */
+  function vpHasVideo() {
+    try {
+      var vs = document.getElementsByTagName('video');
+      for (var i = 0; i < vs.length; i++) {
+        var v = vs[i], r = v.getBoundingClientRect();
+        if ((v.currentSrc || v.src || v.querySelector('source')) && r.width >= 120 && r.height >= 80) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   /* ---- don't let pull-to-refresh reload a page mid-verification ----
      If the page embeds a Cloudflare Turnstile / reCAPTCHA / hCaptcha widget, a
      stray downward swipe that triggers pull-to-refresh reloads the page and the
@@ -77,12 +90,26 @@
         else { if (!s) addClamp(); s = document.getElementById('__vpClamp'); if (s) s.disabled = false; }
       } catch (e) {}
     }
-    fixViewport(); addClamp(); syncClamp();
-    document.addEventListener('DOMContentLoaded', function () { fixViewport(); addClamp(); syncClamp(); });
-    document.addEventListener('fullscreenchange', syncClamp, true);
-    window.addEventListener('resize', syncClamp);
-    // some sites rewrite the viewport meta after load — re-assert a few times
-    var vn = 0, vi = setInterval(function () { fixViewport(); addClamp(); syncClamp(); if (++vn > 8) clearInterval(vi); }, 1000);
+    // QUIET BY DEFAULT: only fit-to-screen on pages that actually have a video.
+    // On a plain page (forms, sign-in, banking, Cloudflare, search results) we
+    // touch NOTHING - no viewport rewrite, no overflow clamp - so the browser
+    // behaves exactly like Chrome and can't break the page's scroll or trip a
+    // captcha. The clamp activates only once a real <video> appears.
+    var clampOn = false;
+    function activate() {
+      if (!vpHasVideo()) {          // no video yet: make sure we've left the page untouched
+        if (clampOn) { var s = document.getElementById('__vpClamp'); if (s) s.parentNode.removeChild(s); clampOn = false; }
+        return;
+      }
+      clampOn = true;
+      fixViewport(); addClamp(); syncClamp();
+    }
+    document.addEventListener('DOMContentLoaded', activate);
+    document.addEventListener('fullscreenchange', function () { if (clampOn) syncClamp(); }, true);
+    window.addEventListener('resize', function () { if (clampOn) syncClamp(); });
+    // watch for a video appearing/disappearing for the life of the page (cheap)
+    activate();
+    setInterval(activate, 1200);
   } catch (e) {}
   /* ---- anti "disable your ad blocker" wall ----
      Keep blocking the real ads, but make the detector think ads loaded, so the video still plays.
@@ -102,7 +129,8 @@
     /* Bait elements (class/id with "ad", "sponsor"...) are measured by detectors; give them a real size so they look "shown". */
     var patch = function () {
       try {
-        var sel = '[class*="ad-"],[class*="-ad"],[class*="ads"],[id*="ad-"],[id*="-ad"],[class*="sponsor"],.adsbox,.ad-banner,#ad,ins.adsbygoogle';
+        if (!vpHasVideo()) return;   // quiet by default: only fight ad-walls on video pages
+        var sel = '.adsbox,.ad-banner,ins.adsbygoogle,[class~="ad"],[id="ad"],[class*="sponsor"]';
         document.querySelectorAll(sel).forEach(function (el) {
           try {
             var r = el.getBoundingClientRect();

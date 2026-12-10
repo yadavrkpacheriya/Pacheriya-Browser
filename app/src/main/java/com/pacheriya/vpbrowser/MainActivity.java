@@ -345,9 +345,10 @@ public class MainActivity extends Activity {
         // css, player) run on them - injecting anything breaks Google/MS/Apple
         // OAuth redirects and leaves a blank stuck page (e.g. /gsi/transform).
         String authGate = "(function(){try{var h=(location.hostname||'').toLowerCase(),p=(location.pathname||'').toLowerCase();"
-            + "var A=['accounts.google.com','accounts.youtube.com','gds.google.com','login.microsoftonline.com','login.live.com','login.microsoft.com','appleid.apple.com','oauth','auth0.com','okta.com','accounts.spotify.com','auth.','signin.',"
-            + "'challenges.cloudflare.com','hcaptcha.com','.hcaptcha.com','recaptcha.net','www.google.com/recaptcha','turnstile'];"
-            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||/\\/(gsi|oauth|oauth2|signin|sign_in|sso|saml|authorize|recaptcha|turnstile|cdn-cgi\\/challenge)(\\/|$|\\?)/.test(p);"
+            + "var A=['accounts.google.com','accounts.youtube.com','gds.google.com','login.microsoftonline.com','login.live.com','login.microsoft.com','appleid.apple.com','oauth','auth0.com','okta.com','accounts.spotify.com','auth.','signin.','login.',"
+            + "'challenges.cloudflare.com','hcaptcha.com','.hcaptcha.com','recaptcha.net','www.google.com/recaptcha','turnstile',"
+            + "'.bank','netbanking','onlinesbi','hdfcbank','icicibank','axisbank','paytm','phonepe','razorpay','payu','billdesk','npci','upi','.gov.in','incometax','gst.gov','uidai','digilocker','irctc'];"
+            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||/\\/(gsi|oauth|oauth2|signin|sign_in|sso|saml|authorize|recaptcha|turnstile|cdn-cgi\\/challenge|checkout|payment|netbanking)(\\/|$|\\?)/.test(p);"
             + "}catch(e){window.__vpSkip=false;}})();";
         // guard css + player IIFEs so they also no-op on auth pages
         String g = "if(!window.__vpSkip){", gz = "}\n";
@@ -370,6 +371,7 @@ public class MainActivity extends Activity {
         assetLoader = new androidx.webkit.WebViewAssetLoader.Builder().addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)).build();
         buildUi();
         setContentView(root);
+        checkWebView();                        // warn once if Android System WebView is outdated (breaks captcha/modern sites)
         if (orientLock != 0) applyOrient();   // keep the user's rotation lock from last time
         // Keep the keyboard closed unless the user actually taps the address box (stops it popping on tab change / dialog close).
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -1780,6 +1782,37 @@ public class MainActivity extends Activity {
         }
         toast(cur.clean ? "Clean mode ON for this tab (no scripts, no ad blocker) — reloading" : "Clean mode off — reloading");
         cur.wv.reload();
+    }
+
+    /** Android System WebView is updated via the Play Store, separately from this
+     *  app. An old WebView is the #1 reason modern sites and Cloudflare/Turnstile
+     *  fail here while real Chrome works. Warn once per outdated version so the
+     *  user can update it. */
+    private void checkWebView() {
+        try {
+            android.content.pm.PackageInfo pi = WebView.getCurrentWebViewPackage();
+            if (pi == null) return;
+            String ver = pi.versionName == null ? "" : pi.versionName;
+            int major = 0;
+            try { major = Integer.parseInt(ver.split("\\.")[0]); } catch (Exception e) {}
+            // Chrome/WebView majors advance ~monthly; anything below ~120 is quite old.
+            if (major > 0 && major < 120 && !ver.equals(sp.getString("wvWarned", ""))) {
+                sp.edit().putString("wvWarned", ver).apply();
+                new AlertDialog.Builder(this)
+                    .setTitle("Update Android System WebView")
+                    .setMessage("Your Android System WebView is version " + ver + ", which is old. "
+                        + "This is the usual reason modern sites and \"Verify you are human\" checks fail here "
+                        + "but work in Chrome.\n\nUpdate \"Android System WebView\" (and Chrome) in the Play Store, "
+                        + "then restart this app.")
+                    .setPositiveButton("Open Play Store", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview"))); }
+                            catch (Throwable e) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))); } catch (Throwable e2) {} }
+                        }
+                    })
+                    .setNegativeButton("Later", null).show();
+            }
+        } catch (Throwable e) {}
     }
 
     private void exitFullscreen() {

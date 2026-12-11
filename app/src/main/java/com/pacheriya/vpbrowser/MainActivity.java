@@ -3362,7 +3362,7 @@ public class MainActivity extends Activity {
         try { if (sensors != null) sensors.unregisterListener(luxListener); } catch (Exception e) { /* ignore */ }
         CookieManager.getInstance().flush();
         JSONArray saved = new JSONArray();
-        for (Tab t : tabs) if (!t.incognito && t.url.startsWith("http") && saved.length() < 8) saved.put(t.url);
+        for (Tab t : tabs) if (!t.incognito && t.url != null && t.url.startsWith("http") && saved.length() < 8) saved.put(t.url);
         sp.edit().putString("tabs", saved.toString()).apply();
         /* the page is deliberately NOT paused, so audio keeps playing in the background */
         setBg(true);

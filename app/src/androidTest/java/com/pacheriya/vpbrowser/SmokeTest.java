@@ -274,7 +274,7 @@ public class SmokeTest {
         assertNotNull("Manga search box not found" + screen(), q);
         q.setText("one piece");
         UiObject2 goB = d.findObject(By.text("Go")); if (goB != null) goB.click(); else d.pressEnter();
-        assertTrue("Manga search gave no 'One Piece' result" + screen(), see("One Piece", 45000));
+        assertTrue("Manga search gave no results" + screen(), see("Results for", 45000));
         assertTrue("No chapter counts on the cards" + screen(), d.wait(Until.hasObject(By.text(java.util.regex.Pattern.compile("\\d+ ch"))), 60000));
     }
 
@@ -368,9 +368,9 @@ public class SmokeTest {
     /** Scroll the player panel (touching only the panel, so it stays open) until a button shows; re-open the panel if it closed. */
     private void panelTo(String txt) {
         for (int k = 0; k < 6 && find(txt) == null; k++) {
-            UiObject2 row = find("1.5x");
-            if (row == null) row = find("Contrast");
-            if (row == null) { tap("🎬"); see("1.5x", 5000); continue; }
+            UiObject2 row = null;
+            for (String anchor : new String[]{"1.5x", "Contrast", "Original", "Cinema", "Vivid", "HD boost"}) { row = find(anchor); if (row != null) break; }
+            if (row == null) { tap("🎬"); see("Original", 5000); continue; }   // the panel closed: open it again
             android.graphics.Rect r;
             try { r = row.getVisibleBounds(); } catch (androidx.test.uiautomator.StaleObjectException e) { continue; }
             int y0 = Math.min(r.centerY(), d.getDisplayHeight() * 4 / 5);

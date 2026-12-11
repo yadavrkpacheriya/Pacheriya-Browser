@@ -227,8 +227,11 @@
     // block scripted navigations to another site that weren't triggered by a genuine tap in the last ~1.2s
     try {
       var _assign = location.assign.bind(location), _replace = location.replace.bind(location);
-      location.assign = function (u) { if (sameSite(u) || Date.now() - lastReal < 1200) return _assign(u); };
-      location.replace = function (u) { if (sameSite(u) || Date.now() - lastReal < 1200) return _replace(u); };
+      // a sign-in or payment step often moves on a few seconds after the tap (the site checks the password first), so a
+      // real tap allows the hops that follow it for 10 s, and a sign-in address is always allowed. Ad hosts are still stopped by the app.
+      var okNav = function (u) { return sameSite(u) || Date.now() - lastReal < 10000 || /\/(oauth|login|signin|sign-in|sso|saml|authorize|callback)|redirect_uri=|client_id=|openid/i.test(String(u)) || /^https?:\/\/(login|logon|signin|auth|sso|accounts?|id|identity|secure|oauth|pay|payments?|checkout)[0-9-]*\./i.test(String(u)); };
+      location.assign = function (u) { if (okNav(u)) return _assign(u); };
+      location.replace = function (u) { if (okNav(u)) return _replace(u); };
     } catch (e) {}
     // block meta-refresh redirects to other sites
     try {
@@ -316,7 +319,9 @@
     // Once the page has had a video, keep the 🎬 button available — don't make it vanish when a measurement is momentarily 0.
     root.style.display = (vids.length || everVideo) ? 'block' : 'none';
   }
-  setInterval(scan, 1500); scan();
+  // skip the check while the page is scrolling: it measures the page, and measuring mid-scroll makes scrolling stutter
+  var vpScrolling = function () { return Date.now() - (window.__vpScrollAt || 0) < 700; };
+  setInterval(function () { if (!vpScrolling()) scan(); }, 1500); scan();
 
   /* keep a buffer ahead (~90s where the site allows) so playback does not stall on brief WiFi dips */
   function bufferedAhead(v) {
@@ -414,7 +419,7 @@
     });
     if (!quiet) save();
   }
-  setInterval(function () { applyLook(true); }, 2500);
+  setInterval(function () { if (!vpScrolling()) applyLook(true); }, 2500);
 
   /* ---------- volume boost above 100% (Web Audio gain + limiter) ---------- */
   var AC = null, gains = new WeakMap();

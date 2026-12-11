@@ -108,6 +108,7 @@ public class MainActivity extends Activity {
         String altScheme;
         androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipe;
         boolean panelOpen, autoShown;
+        long tapChainUntil;   // after a real finger tap: the hops that follow it (login, form result) are allowed until this time
         long navOkUntil;   // a user-started navigation: its own redirect chain is allowed until this time
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
         boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
@@ -310,6 +311,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Diag.init(this);
+        AdBlock.init(getApplicationContext());   // load (and weekly refresh) the downloaded ad-server lists
         try { BuildBuild.CODE = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Throwable e) { /* ignore */ }
         sp = getSharedPreferences("vpb", MODE_PRIVATE);
         adblock = sp.getBoolean("adblock", true);
@@ -876,6 +878,7 @@ public class MainActivity extends Activity {
                     // mistaken for an ad redirect (this is what blocked some sites' own age-check / consent hops).
                     t.lastTap = System.currentTimeMillis();
                     t.lastRealTap = System.currentTimeMillis();
+                    if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) t.tapChainUntil = System.currentTimeMillis() + 10000;
                 }
                 return false;
             }
@@ -915,8 +918,8 @@ public class MainActivity extends Activity {
         // --- smoothness / speed (helps every tier) ---
         // Render a bit beyond the visible area so fast scrolling doesn't flash blank.
         try { w.getSettings().setOffscreenPreRaster(true); } catch (Throwable e) {}
-        // Hardware-accelerated layer for the WebView = smoother scroll/zoom.
-        try { w.setLayerType(View.LAYER_TYPE_HARDWARE, null); } catch (Throwable e) {}
+        // No forced hardware layer: the WebView already draws with the GPU, and an extra layer copies every frame
+        // into an off-screen buffer, which is what made long pages stutter while scrolling.
         try { w.getSettings().setEnableSmoothTransition(true); } catch (Throwable e) {}
         // Let the page tell the engine which hosts to pre-connect to (faster loads).
         w.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
@@ -987,7 +990,7 @@ public class MainActivity extends Activity {
                     try {
                         String full = r.getUrl().toString();
                         String dest = r.getUrl().getHost();
-                        boolean adHost = AdBlock.blocked(full), sketchy = AdBlock.sketchyHost(full);
+                        boolean adHost = AdBlock.blockedHost(full), sketchy = AdBlock.sketchyHost(full);
                         // A page-opened (window.open) tab whose first stop is an ad / throwaway host is a pop-under: kill the tab.
                         if (t.opened && t.firstNav && (adHost || sketchy)) {
                             final Tab dead = t;
@@ -1007,10 +1010,14 @@ public class MainActivity extends Activity {
                         // A navigation the user started (tap / address bar) may be followed by its own site hops for a few seconds
                         // (age check, geo/consent gate, country mirror). Don't require Android to flag it as a "redirect" — many
                         // of these come through as fresh top-level loads. Ad/sketchy hosts are still handled by adHost/sketchy below.
-                        boolean chain = System.currentTimeMillis() < t.navOkUntil;
+                        boolean chain = System.currentTimeMillis() < t.navOkUntil || System.currentTimeMillis() < t.tapChainUntil;
+                        // A server redirect (HTTP 3xx) is the site the user is on sending them on, e.g. after a login form:
+                        // allow it unless it goes to an ad / throwaway host.
+                        boolean serverHop = r.isRedirect() && !adHost && !sketchy;
+                        authHop = authHop || looksLikeLogin(dest, full);
                         if (recentTap) t.navOkUntil = System.currentTimeMillis() + 8000;
                         // A throwaway-TLD host only counts against a jump to ANOTHER site: browsing inside a .top/.fun site is normal.
-                        boolean block = (adHost && !recentTap) || (crossSite && (sketchy || !authHop) && !recentTap && !chain);
+                        boolean block = adHost || (crossSite && !serverHop && (sketchy || !authHop) && !recentTap && !(chain && !sketchy));
                         if (block && t.pageHost != null) {
                             Diag.bump("redirects_blocked");
                             final String blocked = dest;
@@ -1048,7 +1055,7 @@ public class MainActivity extends Activity {
                     if (!want.equals(v.getSettings().getUserAgentString())) v.getSettings().setUserAgentString(want);
                 } catch (Throwable ig) {}
                 // A pop-under tab whose first page is an ad / throwaway host: close it on sight.
-                if (ab(t) && t.opened && t.firstNav && u != null && u.startsWith("http") && (AdBlock.blocked(u) || AdBlock.sketchyHost(u))) {
+                if (ab(t) && t.opened && t.firstNav && u != null && u.startsWith("http") && (AdBlock.blockedHost(u) || AdBlock.sketchyHost(u))) {
                     final Tab dead = t;
                     Diag.bump("popups_blocked");
                     try { v.stopLoading(); } catch (Throwable ig) {}
@@ -1176,12 +1183,20 @@ public class MainActivity extends Activity {
                     // Pop-under / new-tab ad: a hijacked tap still reports a "gesture", so also require that the user
                     // really touched THIS page in the last ~1.2s AND that the opener wasn't itself an ad frame.
                     long since = System.currentTimeMillis() - t.lastRealTap;
-                    boolean recentTap = since >= 0 && since < 1200;
-                    if (!isUserGesture || !recentTap) { Diag.bump("popups_blocked"); return false; }
+                    boolean recentTap = since >= 0 && since < 3000;
+                    // A sign-in pop-up ("Continue with Google", payment window) opens after the site has done some work, so the
+                    // tap can be a second or two old. Allow it when the user really touched the page; the new tab's first
+                    // address is still checked, and an ad / throwaway host closes it at once.
+                    boolean onLogin = t.pageHost != null && (isAuthHost(t.pageHost.toLowerCase()) || looksLikeLogin(t.pageHost.toLowerCase(), t.url));
+                    if (!recentTap && !(isUserGesture && onLogin)) {
+                        Diag.bump("popups_blocked");
+                        ui.post(new Runnable() { public void run() { toast("Blocked a pop-up"); } });
+                        return false;
+                    }
                     // Peek at the href the popup is trying to open; block if it's a known ad host or a throwaway popunder TLD.
                     String href = null;
                     try { android.os.Message m2 = v.getHandler().obtainMessage(); v.requestFocusNodeHref(m2); Object u = m2.getData().get("url"); if (u != null) href = u.toString(); } catch (Throwable ig) {}
-                    if (href != null && (AdBlock.blocked(href) || AdBlock.sketchyHost(href))) { Diag.bump("popups_blocked"); return false; }
+                    if (href != null && (AdBlock.blockedHost(href) || AdBlock.sketchyHost(href))) { Diag.bump("popups_blocked"); return false; }
                 }
                 Tab nt = newTab(null, t.incognito);
                 nt.opened = true;
@@ -1598,6 +1613,14 @@ public class MainActivity extends Activity {
 
     private long lastCustomTab = 0;
     /** Identity-provider sign-in hosts that block the default WebView UA. */
+    /** Sign-in and payment hops by their address: login., auth., sso., accounts., id., pay. hosts and /login, /oauth, /signin paths. */
+    private boolean looksLikeLogin(String host, String url) {
+        String h = host == null ? "" : host.toLowerCase(), u = url == null ? "" : url.toLowerCase();
+        if (h.matches("^(login|logon|signin|auth|sso|accounts?|id|identity|secure|oauth|passport|myaccount|pay|payments?|checkout)[0-9-]*\\..*")) return true;
+        return u.contains("/oauth") || u.contains("/login") || u.contains("/signin") || u.contains("/sign-in") || u.contains("/sso") || u.contains("/saml")
+            || u.contains("openid") || u.contains("redirect_uri=") || u.contains("client_id=") || u.contains("/authorize") || u.contains("/callback");
+    }
+
     private boolean isAuthHost(String host) {
         if (host == null) return false;
         return host.equals("accounts.google.com") || host.equals("accounts.youtube.com") || host.endsWith(".google.com") && host.startsWith("accounts") ||

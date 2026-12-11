@@ -1125,7 +1125,8 @@ public class MainActivity extends Activity {
             @Override public void doUpdateVisitedHistory(WebView v, String u, boolean isReload) {
                 if (u == null) return;
                 t.url = u;
-                if (!t.incognito && u.startsWith("http")) Store.addHistory(sp, v.getTitle(), u);
+                // the title here can still be the PREVIOUS page's (it saved pages under the wrong name): let onReceivedTitle fill it
+                if (!t.incognito && u.startsWith("http")) Store.addHistory(sp, null, u);
                 if (t == cur && u != null) { ((android.widget.AutoCompleteTextView) urlBox).setText(u.startsWith("file:") ? "" : u, false); setLock(u); }
             }
         });

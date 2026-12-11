@@ -40,6 +40,14 @@ public class SmokeTest {
             java.io.File f = new java.io.File(dir, (System.currentTimeMillis() % 1000000) + ".png");
             if (d.takeScreenshot(f, 0.5f, 60)) shot = " shot=" + f.getName();
         } catch (Throwable e) { /* ignore */ }
+        try {   // is the page area really drawn? count colours and note the most common one
+            android.graphics.Bitmap b = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            java.util.HashMap<Integer, Integer> cnt = new java.util.HashMap<Integer, Integer>();
+            int top = b.getHeight() / 5, bot = b.getHeight() * 4 / 5;
+            for (int y = top; y < bot; y += 12) for (int x = 0; x < b.getWidth(); x += 12) { int c = b.getPixel(x, y) & 0xF0F0F0; Integer n = cnt.get(c); cnt.put(c, n == null ? 1 : n + 1); }
+            int best = 0, bc = 0; for (java.util.Map.Entry<Integer, Integer> e : cnt.entrySet()) if (e.getValue() > best) { best = e.getValue(); bc = e.getKey(); }
+            shot += " colours=" + cnt.size() + " main=#" + Integer.toHexString(bc);
+        } catch (Throwable e) { /* ignore */ }
         StringBuilder sb = new StringBuilder(" | ON SCREEN: pkg=" + d.getCurrentPackageName() + shot + " texts=[");
         try {
             int n = 0;
@@ -101,7 +109,12 @@ public class SmokeTest {
         return find(txt) != null;
     }
     private void tap(String txt) {
+        see(txt, 5000);
         UiObject2 o = find(txt);
+        if (o == null && "Search type".equals(txt)) {   // newer WebView shows the list as a Spinner with the chosen engine as its text
+            o = d.findObject(By.clazz("android.widget.Spinner").pkg(PKG));
+            if (o == null) o = d.findObject(By.text("Google"));
+        }
         assertNotNull("'" + txt + "' not found" + screen(), o);
         try { o.click(); } catch (androidx.test.uiautomator.StaleObjectException e) { o = find(txt); assertNotNull("'" + txt + "' went away" + screen(), o); o.click(); }
         d.waitForIdle();

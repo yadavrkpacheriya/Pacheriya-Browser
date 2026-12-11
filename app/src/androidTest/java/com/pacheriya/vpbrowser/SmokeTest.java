@@ -33,7 +33,14 @@ public class SmokeTest {
 
     /** What is on the screen right now: top package + the first visible texts. Goes into every failure message. */
     private String screen() {
-        StringBuilder sb = new StringBuilder(" | ON SCREEN: pkg=" + d.getCurrentPackageName() + " texts=[");
+        String shot = "";
+        try {
+            java.io.File dir = new java.io.File(InstrumentationRegistry.getInstrumentation().getTargetContext().getExternalFilesDir(null), "shots");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, (System.currentTimeMillis() % 1000000) + ".png");
+            if (d.takeScreenshot(f, 0.5f, 60)) shot = " shot=" + f.getName();
+        } catch (Throwable e) { /* ignore */ }
+        StringBuilder sb = new StringBuilder(" | ON SCREEN: pkg=" + d.getCurrentPackageName() + shot + " texts=[");
         try {
             int n = 0;
             for (UiObject2 o : d.findObjects(By.textContains(""))) {
@@ -81,6 +88,16 @@ public class SmokeTest {
             if (find(txt) != null) return true;
             d.wait(Until.hasObject(By.textContains(txt)), 1000);
         } while (System.currentTimeMillis() < end);
+        return find(txt) != null;
+    }
+    /** Scroll a native list (menu, dialog) - not the web page - until the text shows. */
+    private boolean scrollTo(String txt) {
+        for (int k = 0; k < 6 && find(txt) == null; k++) {
+            UiObject2 list = d.findObject(By.clazz("android.widget.ScrollView").pkg(PKG));
+            if (list == null) list = d.findObject(By.clazz("android.widget.ListView").pkg(PKG));
+            if (list == null) break;
+            try { if (!list.scroll(androidx.test.uiautomator.Direction.DOWN, 0.8f)) break; } catch (Throwable e) { break; }
+        }
         return find(txt) != null;
     }
     private void tap(String txt) {
@@ -134,19 +151,14 @@ public class SmokeTest {
         UiObject2 m = d.findObject(By.text("⋮"));
         assertNotNull("Menu button not found" + screen(), m);
         m.click();
-        int x = d.getDisplayWidth() * 3 / 5;   // inside the menu, which sits on the right
-        if (!see(item, 3000)) {
-            for (int k = 0; k < 3 && find(item) == null; k++) d.swipe(x, d.getDisplayHeight() * 2 / 3, x, d.getDisplayHeight() / 3, 20);
-        }
-        if (find(item) == null) {
+        if (!see(item, 2500)) {
             for (String grp : new String[]{"This page", "Library", "Video & tools"}) {
                 if (item.equals(grp)) continue;
-                UiObject2 g = find(grp);
-                if (g != null) { g.click(); d.waitForIdle(); if (see(item, 1500)) break; }
-                for (int k = 0; k < 2 && find(item) == null; k++) d.swipe(x, d.getDisplayHeight() * 2 / 3, x, d.getDisplayHeight() / 3, 20);
-                if (find(item) != null) break;
+                if (scrollTo(grp)) { UiObject2 g = find(grp); if (g != null) { g.click(); d.waitForIdle(); } }
+                if (scrollTo(item)) break;
             }
         }
+        assertTrue("Menu item '" + item + "' not found" + screen(), scrollTo(item));
         tap(item);
     }
     private void openManga() {
@@ -208,7 +220,7 @@ public class SmokeTest {
     @Test public void settingsOpen() {
         launch(); menu("Settings");
         assertTrue("Settings list did not open" + screen(), see("Block ads", 8000));
-        assertTrue("Per-site ad option missing" + screen(), see("Check for update", 3000));
+        assertTrue("Check for update missing from Settings" + screen(), scrollTo("Check for update"));
     }
 
     @Test public void historyRecordsVisitedPage() {
@@ -277,8 +289,9 @@ public class SmokeTest {
         assertTrue("No Quality button" + screen(), see("Quality: auto", 3000));
         assertTrue("No Exit button" + screen(), see("Exit fullscreen", 3000));
         tap("Rotation:");
-        assertTrue("Rotation lock did not switch to landscape" + screen(), see("LOCKED landscape", 5000));
-        tap("Rotation:"); tap("Rotation:");
+        d.waitForIdle(); panelTo("Rotation:");   // the screen turns to landscape, so the panel moves
+        assertTrue("Rotation lock did not switch to landscape" + screen(), see("LOCKED landscape", 8000));
+        tap("Rotation:"); d.waitForIdle(); panelTo("Rotation:"); tap("Rotation:");
     }
 
     /** Scroll the player panel (touching only the panel, so it stays open) until a button shows; re-open the panel if it closed. */

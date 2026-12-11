@@ -166,14 +166,27 @@ public class SmokeTest {
         assertTrue("App did not open" + screen(), d.hasObject(By.pkg(PKG).clazz(BOX)));
     }
 
+    /** The address box: by its class, or (Android 15 reports it differently while it has the keyboard) as the app's text field. */
+    private UiObject2 addrBox(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        do {
+            UiObject2 b = d.findObject(By.clazz(BOX));
+            if (b == null) b = d.findObject(By.pkg(PKG).clazz("android.widget.EditText").focused(true));
+            if (b == null) b = d.findObject(By.pkg(PKG).text("Search or type address"));
+            if (b == null) b = d.findObject(By.pkg(PKG).hint("Search or type address"));
+            if (b != null) return b;
+            d.wait(Until.hasObject(By.clazz(BOX)), 1000);
+        } while (System.currentTimeMillis() < end);
+        return null;
+    }
     /** Type into the address box; the box can be re-created while it takes focus, so look it up again each time. */
     private void typeAddress(String addr) {
         for (int k = 0; k < 4; k++) {
-            UiObject2 b = d.wait(Until.findObject(By.clazz(BOX)), 20000);
+            UiObject2 b = addrBox(20000);
             assertNotNull("Address box not found" + screen(), b);
-            try { b.click(); d.waitForIdle(); b = d.wait(Until.findObject(By.clazz(BOX)), 5000); if (b == null) continue; b.setText(addr); }
+            try { b.click(); d.waitForIdle(); b = addrBox(5000); if (b == null) continue; b.setText(addr); }
             catch (androidx.test.uiautomator.StaleObjectException e) { continue; }
-            UiObject2 chk = d.findObject(By.clazz(BOX));
+            UiObject2 chk = addrBox(1000);
             if (chk != null && addr.equals(chk.getText())) break;
         }
         d.pressEnter();
@@ -275,7 +288,14 @@ public class SmokeTest {
         q.setText("one piece");
         UiObject2 goB = d.findObject(By.text("Go")); if (goB != null) goB.click(); else d.pressEnter();
         assertTrue("Manga search gave no results" + screen(), see("Results for", 45000));
-        assertTrue("No chapter counts on the cards" + screen(), d.wait(Until.hasObject(By.text(java.util.regex.Pattern.compile("\\d+ ch"))), 60000));
+        java.util.regex.Pattern chN = java.util.regex.Pattern.compile(".*\\d+ ch.*");
+        long end = System.currentTimeMillis() + 60000;
+        boolean counts = false;
+        while (!counts && System.currentTimeMillis() < end) {
+            counts = d.hasObject(By.text(chN)) || d.hasObject(By.desc(chN));
+            if (!counts) d.wait(Until.hasObject(By.text(chN)), 2000);
+        }
+        assertTrue("No chapter counts on the cards" + screen(), counts);
     }
 
     @Test public void settingsOpen() {

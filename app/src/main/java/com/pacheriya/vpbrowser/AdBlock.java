@@ -60,17 +60,87 @@ final class AdBlock {
         return false;
     }
 
-    static boolean blocked(String url) {
+    /* Ad-server lists that are downloaded once a week and kept on the phone (Peter Lowe's list and AdAway's list: about
+       10,000 known ad, pop-up and tracking servers, chosen because they rarely block a real site). The built-in list above
+       still works offline and before the first download. */
+    private static final String[] LISTS = {
+        "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext",
+        "https://adaway.org/hosts.txt" };
+    private static volatile java.util.Set<String> extra = java.util.Collections.emptySet();
+    private static boolean loading;
+
+    /** Load the saved lists, and download fresh ones when they are over a week old. Safe to call often. */
+    static synchronized void init(final android.content.Context c) {
+        if (loading) return;
+        loading = true;
+        new Thread(new Runnable() { public void run() {
+            java.io.File f = new java.io.File(c.getFilesDir(), "adhosts.txt");
+            try { if (f.exists()) extra = read(new java.io.FileInputStream(f)); } catch (Throwable e) { /* keep built-in list */ }
+            if (f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 3600 * 1000 && extra.size() > 1000) return;
+            StringBuilder all = new StringBuilder();
+            for (String u : LISTS) {
+                try {
+                    java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                    h.setConnectTimeout(10000); h.setReadTimeout(20000);
+                    h.setRequestProperty("User-Agent", "PacheriyaBrowser");
+                    if (h.getResponseCode() != 200) continue;
+                    java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), "UTF-8"));
+                    String line; int n = 0;
+                    while ((line = br.readLine()) != null && n < 200000) { all.append(line).append('\n'); n++; }
+                    br.close();
+                } catch (Throwable e) { /* offline: try again next time */ }
+            }
+            try {
+                java.util.Set<String> fresh = read(new java.io.ByteArrayInputStream(all.toString().getBytes("UTF-8")));
+                if (fresh.size() > 1000) {
+                    java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+                    StringBuilder out = new StringBuilder();
+                    for (String h : fresh) out.append(h).append('\n');
+                    os.write(out.toString().getBytes("UTF-8")); os.close();
+                    extra = fresh;
+                }
+            } catch (Throwable e) { /* keep what we had */ }
+        } }).start();
+    }
+
+    /** One host per line, either "host" or "127.0.0.1 host"; comments and localhost lines are skipped. */
+    private static java.util.Set<String> read(java.io.InputStream in) throws java.io.IOException {
+        java.util.HashSet<String> set = new java.util.HashSet<>();
+        java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"));
+        String line;
+        while ((line = br.readLine()) != null) {
+            int hash = line.indexOf('#'); if (hash >= 0) line = line.substring(0, hash);
+            line = line.trim(); if (line.isEmpty()) continue;
+            String[] p = line.split("\\s+");
+            String h = p[p.length - 1].toLowerCase(Locale.ROOT);
+            if (h.indexOf('.') < 0 || h.equals("localhost") || h.equals("localhost.localdomain") || h.startsWith("0.") || h.startsWith("127.")) continue;
+            set.add(h);
+        }
+        br.close();
+        return set;
+    }
+
+    /** Is this address on a known ad / pop-up server? Looks at the host only, so a real site's own page is never blocked by its path. */
+    static boolean blockedHost(String url) {
         try {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT);
+            java.util.Set<String> ex = extra;
             String hh = h;
             while (hh.indexOf('.') >= 0) {
-                if (SET.contains(hh)) return true;
+                if (SET.contains(hh) || ex.contains(hh)) return true;
                 hh = hh.substring(hh.indexOf('.') + 1);
             }
             for (String k : HOST_KEYWORDS) if (h.contains(k)) return true;   // catch ad networks on any sub/variant domain
+        } catch (Exception e) { /* ignore */ }
+        return false;
+    }
+
+    /** For the files a page loads (scripts, images, frames): the host check plus ad-only paths. */
+    static boolean blocked(String url) {
+        if (blockedHost(url)) return true;
+        try {
             String low = url.toLowerCase(Locale.ROOT);
             for (String p : PATHS) if (low.contains(p)) return true;
         } catch (Exception e) { /* ignore */ }

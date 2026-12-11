@@ -6,6 +6,10 @@
      fragile iframe + postMessage + redirect handshake and leaves a blank stuck
      page (e.g. accounts.google.com/gsi/transform). So we do nothing there. */
   if (window.__vpSkip) return;
+  /* when the page last scrolled: the timed checks below wait until scrolling stops, so they never make it stutter */
+  window.__vpScrollAt = 0;
+  try { window.addEventListener('scroll', function () { window.__vpScrollAt = Date.now(); }, { passive: true, capture: true }); } catch (e) {}
+  function vpScrolling() { return Date.now() - (window.__vpScrollAt || 0) < 700; }
   /* Shared: is there a real, sized <video> on this page right now? Everything
      heavy (viewport clamp, anti-adblock shim) stays dormant until this is true,
      so plain pages behave exactly like a clean browser. */
@@ -109,7 +113,7 @@
     window.addEventListener('resize', function () { if (clampOn) syncClamp(); });
     // watch for a video appearing/disappearing for the life of the page (cheap)
     activate();
-    setInterval(activate, 1200);
+    setInterval(function () { if (!vpScrolling()) activate(); }, 1200);
   } catch (e) {}
   /* ---- anti "disable your ad blocker" wall ----
      Keep blocking the real ads, but make the detector think ads loaded, so the video still plays.
@@ -242,14 +246,15 @@
       }
       if (best !== cur) { if (best) start(best); else stop(); }
     };
-    var sched = function () { if (busy) return; busy = 1; setTimeout(function () { busy = 0; pick(); }, 250); };
+    // pick the preview only once scrolling has stopped (it measures every card, which made fast scrolling stutter)
+    var sched = function () { if (busy) clearTimeout(busy); busy = setTimeout(function () { busy = 0; pick(); }, 300); };
     var rescan = function () { cands.forEach(function (a) { a.__vpCard = undefined; }); scan(); sched(); };
     if (window === window.top) {
       window.addEventListener('scroll', sched, { passive: true });
       document.addEventListener('touchend', sched, { passive: true, capture: true });
       document.addEventListener('DOMContentLoaded', function () { setTimeout(rescan, 600); });
       window.addEventListener('load', function () { setTimeout(rescan, 800); });
-      setInterval(function () { if (pvOn()) { scan(); pick(); } }, 2500);
+      setInterval(function () { if (pvOn() && !vpScrolling()) { scan(); pick(); } }, 2500);
     }
   } catch (e) {}
   /* 1. background play: only while the app is in the background, pages are told they are still visible */

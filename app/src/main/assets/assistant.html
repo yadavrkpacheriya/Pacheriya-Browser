@@ -57,6 +57,18 @@ function searchWeb(q){
  });
 }
 
+/* the lines of the page that answer the question: sentences that share the most words with it, never banners, menus or cookie notices */
+function pickSummary(page,q){
+ var stop={the:1,and:1,for:1,with:1,what:1,who:1,how:1,why:1,when:1,where:1,which:1,are:1,was:1,'is':1,does:1,did:1,can:1,you:1,your:1,from:1,about:1,this:1,that:1,there:1};
+ var words=q.toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(function(w){return w.length>2&&!stop[w]});
+ var junk=/donat|cookie|subscribe|sign in|log in|javascript|advertis|privacy policy|terms of (use|service)|all rights reserved|newsletter|accept all|skip to|jump to|menu|toggle/i;
+ var lines=page.split('\n').map(function(l){return l.trim()}).filter(function(l){return l.length>40&&!junk.test(l)&&/[.!?]/.test(l)});
+ var scored=lines.map(function(l,i){var ll=l.toLowerCase(),sc=0;words.forEach(function(w){if(ll.indexOf(w)>=0)sc++});return {l:l,i:i,s:sc}});
+ var best=scored.filter(function(x){return x.s>0}).sort(function(a,b){return b.s-a.s||a.i-b.i}).slice(0,3).sort(function(a,b){return a.i-b.i});
+ if(!best.length)best=scored.slice(0,2);
+ var out=best.map(function(x){return x.l}).join(' ');
+ return out.length>600?out.slice(0,600)+'…':out;
+}
 function answer(q){
  var nh=noteHit(q);
  var intro='';
@@ -68,7 +80,7 @@ function answer(q){
    /* read the top result to pull a short answer */
    webfetch(res[0].url).then(function(page){
      var summary='';
-     if(page){var lines=page.split('\n').map(function(l){return l.trim()}).filter(function(l){return l.length>40});summary=lines.slice(0,4).join(' ');if(summary.length>600)summary=summary.slice(0,600)+'…';}
+     if(page)summary=pickSummary(page,q);
      var html=intro;
      if(summary)html+=esc(summary)+'\n\n';
      else html+=(intro?'':'Here are the best sources I found:\n');

@@ -48,6 +48,8 @@ final class Assistant {
             html = html.replaceAll("(?is)<noscript.*?</noscript>", " ");
             html = html.replaceAll("(?is)<head.*?</head>", " ");
             html = html.replaceAll("(?is)<!--.*?-->", " ");
+            // menus, banners, forms and footers are not the answer (they put "please donate" or cookie text into summaries)
+            html = html.replaceAll("(?is)<(nav|footer|aside|form|svg|button|select|figure)\\b.*?</\\1>", " ");
             html = html.replaceAll("(?is)<(br|/p|/div|/li|/h[1-6])>", "\n");
             html = html.replaceAll("(?s)<[^>]+>", " ");
             html = html.replace("&nbsp;", " ").replace("&amp;", "&").replace("&quot;", "\"")

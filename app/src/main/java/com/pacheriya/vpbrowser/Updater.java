@@ -163,7 +163,7 @@ final class Updater {
                 } catch (final Exception e) {
                     busy = false;
                     a.runOnUiThread(new Runnable() { public void run() { try { if (dlg != null) dlg.dismiss(); } catch (Throwable x) {} } });
-                    toast(a, "Update failed: " + e.getMessage());
+                    if (manual) toast(a, "Update failed: " + e.getMessage());   // a background download fails quietly (offline) and is tried again later
                 }
             }
         }).start();

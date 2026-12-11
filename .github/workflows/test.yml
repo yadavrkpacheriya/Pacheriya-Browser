@@ -1,6 +1,10 @@
 name: Emulator tests
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/src/**'
+      - '.github/workflows/test.yml'
   push:
     branches: [main]
     paths:

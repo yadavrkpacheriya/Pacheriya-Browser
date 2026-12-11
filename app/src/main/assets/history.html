@@ -46,7 +46,7 @@ function render(){
   if(dl&&dl!==lastDay){lastDay=dl;var h=document.createElement('div');h.className='day';h.textContent=dl;L.appendChild(h);}
   var it=document.createElement('div');it.className='it';
   var f=document.createElement('div');f.className='fav';
-  var im=document.createElement('img');im.src=fav(o.u);im.onerror=function(){f.innerHTML='<span>'+(host(o.u)[0]||'?').toUpperCase()+'</span>'};f.appendChild(im);
+  var im=document.createElement('img');im.alt='';im.loading='lazy';im.src=fav(o.u);im.onerror=function(){f.innerHTML='<span>'+(host(o.u)[0]||'?').toUpperCase()+'</span>'};f.appendChild(im);
   var m=document.createElement('div');m.className='meta';
   m.innerHTML='<b></b><small></small>';m.querySelector('b').textContent=o.t||host(o.u);m.querySelector('small').textContent=o.u||'';
   var t=document.createElement('div');t.className='tm';t.textContent=key==='hist'?tm(o.ts):'';

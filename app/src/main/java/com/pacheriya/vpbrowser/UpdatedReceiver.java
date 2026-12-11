@@ -19,7 +19,7 @@ public class UpdatedReceiver extends BroadcastReceiver {
             nm.createNotificationChannel(new NotificationChannel("upd", "App updates", NotificationManager.IMPORTANCE_HIGH));
             PendingIntent pi = PendingIntent.getActivity(c, 0, launch, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(c, "upd").setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("Video Plus Browser updated").setContentText("Tap to open").setContentIntent(pi).setAutoCancel(true).build();
+                .setContentTitle("Pacheriya Browser updated").setContentText("Tap to open").setContentIntent(pi).setAutoCancel(true).build();
             nm.notify(777, n);
         } catch (Exception e) { /* ignore */ }
     }

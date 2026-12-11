@@ -14,17 +14,20 @@ final class Store {
         try {
             if (url == null || url.isEmpty()) return;
             JSONArray a = get(sp, "hist");
+            String keepTitle = null;
             // If the same URL appears among the last few entries, just update its title/time instead of adding a duplicate.
             // (Fixes double entries when a page's real title arrives after the first load, and SPA re-fires.)
             for (int i = a.length() - 1, seen = 0; i >= 0 && seen < 5; i--, seen++) {
                 JSONObject p = a.optJSONObject(i);
                 if (p != null && url.equals(p.optString("u"))) {
-                    if (title != null && !title.isEmpty() && !title.equals(url)) p.put("t", title);
-                    p.put("ts", System.currentTimeMillis());
-                    sp.edit().putString("hist", a.toString()).apply();
-                    return;
+                    // Same page again: take the old entry out and add it back at the end, so the newest visit is always on
+                    // top (updating it in place left it lower down and split History into two "Today" groups).
+                    keepTitle = p.optString("t", null);
+                    a.remove(i);
+                    break;
                 }
             }
+            if ((title == null || title.isEmpty() || title.equals(url)) && keepTitle != null) title = keepTitle;
             JSONObject o = new JSONObject();
             o.put("t", title == null || title.isEmpty() ? url : title);
             o.put("u", url);
@@ -40,6 +43,7 @@ final class Store {
     }
 
     static boolean isBookmarked(SharedPreferences sp, String url) {
+        if (url == null) return false;
         JSONArray a = get(sp, "bm");
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);

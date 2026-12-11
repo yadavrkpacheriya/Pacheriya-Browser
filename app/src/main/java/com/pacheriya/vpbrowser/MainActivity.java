@@ -98,6 +98,7 @@ public class MainActivity extends Activity {
         final java.util.HashSet<String> covered = new java.util.HashSet<String>();
         int gen, pending, uaMode = -1; // -1 = follow global
         long loadStart;
+        String pendingUrl;   // a restored tab: its page loads only when you open the tab (faster start)
         long lastTap;     // when the user last physically touched this page (any touch)
         long lastRealTap; // when the user last tapped a GENUINE link/button (set by the page script) — authorizes a redirect
         String pageHost;  // host of the page the user actually navigated to
@@ -384,13 +385,13 @@ public class MainActivity extends Activity {
         String sharePayload = sharedFromIntent(getIntent());
         if (sharePayload != null) {
             JSONArray saved = Store.get(sp, "tabs");
-            if (saved.length() == 0) newTab(HOME); else for (int i = 0; i < saved.length(); i++) newTab(saved.optString(i));
+            if (saved.length() == 0) newTab(HOME); else restoreTabs(saved);
             ui.postDelayed(new Runnable() { public void run() { openFinderWith(sharePayload); } }, 500);
         } else if (d != null) newTab(d.toString());
         else {
             JSONArray saved = Store.get(sp, "tabs");
             if (saved.length() == 0) newTab(HOME);
-            else for (int i = 0; i < saved.length(); i++) newTab(saved.optString(i));
+            else restoreTabs(saved);
         }
 
         ui.post(new Runnable() {
@@ -652,6 +653,22 @@ public class MainActivity extends Activity {
     // ---------------- tabs ----------------
     private Tab newTab(String url) { return newTab(url, false); }
 
+    /** Start-up: bring back the saved tabs, but load only the one shown. The others load when you open them
+        (loading up to 8 pages at once made the app slow to start and could leave the shown page blank). */
+    private void restoreTabs(JSONArray saved) {
+        Tab last = null;
+        for (int i = 0; i < saved.length(); i++) {
+            String u = saved.optString(i);
+            if (u == null || u.isEmpty()) continue;
+            Tab t = new Tab();
+            t.wv = makeWebView(t);
+            t.url = u; t.title = u; t.pendingUrl = u;
+            tabs.add(t);
+            last = t;
+        }
+        if (last == null) newTab(HOME); else select(last);
+    }
+
     private Tab newTab(String url, boolean incognito) {
         Tab t = new Tab();
         t.incognito = incognito;
@@ -702,6 +719,7 @@ public class MainActivity extends Activity {
         }
         if (t.swipe.getParent() != null) ((ViewGroup) t.swipe.getParent()).removeView(t.swipe);
         content.addView(t.swipe, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (t.pendingUrl != null) { String pu = t.pendingUrl; t.pendingUrl = null; t.navOkUntil = System.currentTimeMillis() + 8000; t.wv.loadUrl(upgrade(t, pu)); }
         ((android.widget.AutoCompleteTextView) urlBox).setText(t.url.startsWith("file:") ? "" : t.url, false);
         setLock(t.url);
         bar.setBackgroundColor(t.incognito ? 0xFF241A33 : 0xFF15151A);
@@ -1978,7 +1996,7 @@ public class MainActivity extends Activity {
                         java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                         h.setConnectTimeout(12000);
                         h.setReadTimeout(25000);
-                        h.setRequestProperty("User-Agent", "VideoPlusBrowser/1.0 (personal reader)");
+                        h.setRequestProperty("User-Agent", "PacheriyaBrowser/1.0 (personal reader)");
                         int code = h.getResponseCode();
                         java.io.InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
                         java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
@@ -2005,7 +2023,7 @@ public class MainActivity extends Activity {
                         java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                         h.setConnectTimeout(12000);
                         h.setReadTimeout(30000);
-                        h.setRequestProperty("User-Agent", "VideoPlusBrowser/1.0 (personal reader)");
+                        h.setRequestProperty("User-Agent", "PacheriyaBrowser/1.0 (personal reader)");
                         if (h.getResponseCode() < 400) {
                             java.io.InputStream in = h.getInputStream();
                             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
@@ -2918,7 +2936,7 @@ public class MainActivity extends Activity {
             String prefix = sha.substring(0, 5), suffix = sha.substring(5);
             java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://api.pwnedpasswords.com/range/" + prefix).openConnection();
             c.setConnectTimeout(8000); c.setReadTimeout(8000);
-            c.setRequestProperty("User-Agent", "VideoPlusBrowser");
+            c.setRequestProperty("User-Agent", "PacheriyaBrowser");
             java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()));
             String line; int count = 0;
             while ((line = br.readLine()) != null) { int co = line.indexOf(':'); if (co > 0 && line.substring(0, co).equalsIgnoreCase(suffix)) { try { count = Integer.parseInt(line.substring(co + 1).trim()); } catch (Exception e) {} break; } }
@@ -2940,7 +2958,7 @@ public class MainActivity extends Activity {
                 l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER);
                 l.setBackgroundColor(0xFF0B0B0E); l.setClickable(true); l.setElevation(dp(40));
                 TextView a = new TextView(this); a.setText("\uD83D\uDD12"); a.setTextSize(44); a.setGravity(Gravity.CENTER);
-                TextView b = new TextView(this); b.setText("Video Plus Browser is locked"); b.setTextColor(Color.WHITE); b.setTextSize(17); b.setGravity(Gravity.CENTER); b.setPadding(0, dp(14), 0, dp(18));
+                TextView b = new TextView(this); b.setText("Pacheriya Browser is locked"); b.setTextColor(Color.WHITE); b.setTextSize(17); b.setGravity(Gravity.CENTER); b.setPadding(0, dp(14), 0, dp(18));
                 TextView u = new TextView(this); u.setText("Unlock"); u.setTextColor(0xFF1A1405); u.setTextSize(16); u.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 GradientDrawable g = new GradientDrawable(); g.setColor(0xFFE2B33C); g.setCornerRadius(dp(24)); u.setBackground(g);
                 u.setPadding(dp(34), dp(12), dp(34), dp(12));
@@ -2959,7 +2977,7 @@ public class MainActivity extends Activity {
         try {
             // Framework BiometricPrompt (API 28+) works with a plain Activity; it falls back to device PIN/pattern.
             android.hardware.biometrics.BiometricPrompt.Builder b = new android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("Unlock Video Plus Browser")
+                .setTitle("Unlock Pacheriya Browser")
                 .setSubtitle("Verify it's you to continue");
             if (android.os.Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(
                 android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
@@ -2983,7 +3001,7 @@ public class MainActivity extends Activity {
             // Never open the app just because the fingerprint prompt failed: fall back to the phone's own PIN / pattern screen.
             try {
                 android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-                Intent ci = km == null ? null : km.createConfirmDeviceCredentialIntent("Unlock Video Plus Browser", "Verify it's you to continue");
+                Intent ci = km == null ? null : km.createConfirmDeviceCredentialIntent("Unlock Pacheriya Browser", "Verify it's you to continue");
                 if (ci != null) { lockPrompting = true; startActivityForResult(ci, 9001); return; }
             } catch (Throwable x) { /* fall through */ }
             unlocked = true; showLockCover(false);
@@ -2992,7 +3010,7 @@ public class MainActivity extends Activity {
     }
 
     private void showMenu(View anchor) {
-        boolean bm = cur != null && Store.isBookmarked(sp, cur.url);
+        boolean bm = cur != null && cur.url != null && Store.isBookmarked(sp, cur.url);
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         final LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -3005,7 +3023,16 @@ public class MainActivity extends Activity {
 
         int ph = getResources().getDisplayMetrics().heightPixels;
         int pw = getResources().getDisplayMetrics().widthPixels;
+        // Cap the menu's height: with WRAP_CONTENT a long menu (open groups) ran off the bottom of the screen and could not
+        // be scrolled, so Settings / Diagnostics / Exit were out of reach.
+        final int maxH = ph - dp(110);
         final PopupWindow pop = new PopupWindow(sv, (int) (pw * 0.80f), ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        box.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int tp, int r, int b, int ol, int ot, int or2, int ob) {
+                int want = Math.min(b - tp, maxH);
+                if (want > 0 && pop.isShowing() && pop.getHeight() != want) pop.update(pop.getWidth(), want);
+            }
+        });
         pop.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         pop.setElevation(dp(14));
         pop.setAnimationStyle(android.R.style.Animation_Dialog);

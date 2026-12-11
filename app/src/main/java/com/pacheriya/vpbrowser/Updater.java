@@ -46,7 +46,7 @@ final class Updater {
                     h.setConnectTimeout(10000);
                     h.setReadTimeout(15000);
                     h.setRequestProperty("Accept", "application/vnd.github+json");
-                    h.setRequestProperty("User-Agent", "VideoPlusBrowser");
+                    h.setRequestProperty("User-Agent", "PacheriyaBrowser");
                     if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
                     java.io.ByteArrayOutputStream sb = new java.io.ByteArrayOutputStream();
                     InputStream in = h.getInputStream();
@@ -101,11 +101,11 @@ final class Updater {
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             pendUrl = url; pendBuild = build;
             new AlertDialog.Builder(a).setTitle("One-time setup")
-                .setMessage("Update " + build + " is ready. Allow Video Plus Browser to install its own updates (one switch, only once). After that, updates install by themselves.")
+                .setMessage("Update " + build + " is ready. Allow Pacheriya Browser to install its own updates (one switch, only once). After that, updates install by themselves.")
                 .setPositiveButton("Allow", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
                         try { a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()))); }
-                        catch (Exception e) { toast(a, "Open Settings > Apps > Video Plus Browser > Install unknown apps"); }
+                        catch (Exception e) { toast(a, "Open Settings > Apps > Pacheriya Browser > Install unknown apps"); }
                     }
                 })
                 .setNegativeButton("Later", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { pendUrl = null; } }).show();
@@ -126,7 +126,7 @@ final class Updater {
                     h.setConnectTimeout(15000);
                     h.setReadTimeout(30000);
                     h.setInstanceFollowRedirects(true);
-                    h.setRequestProperty("User-Agent", "VideoPlusBrowser");
+                    h.setRequestProperty("User-Agent", "PacheriyaBrowser");
                     if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
                     final long total = h.getContentLengthLong();
                     File f = new File(a.getCacheDir(), "update.apk");

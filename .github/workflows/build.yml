@@ -20,12 +20,12 @@ jobs:
       - run: gradle assembleRelease --no-daemon -PvCode=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
-          name: VideoPlusBrowser-apk
+          name: PacheriyaBrowser-apk
           path: app/build/outputs/apk/release/app-release.apk
       - name: Publish APK to a release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk VideoPlusBrowser.apk
+          cp app/build/outputs/apk/release/app-release.apk PacheriyaBrowser.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest VideoPlusBrowser.apk --title "Video Plus Browser (latest)" --notes "build:${{ github.run_number }}"
+          gh release create latest PacheriyaBrowser.apk --title "Pacheriya Browser (latest)" --notes "build:${{ github.run_number }}"

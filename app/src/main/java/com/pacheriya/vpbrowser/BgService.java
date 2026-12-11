@@ -34,7 +34,7 @@ public class BgService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, "bg")
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("Video Plus Browser")
+            .setContentTitle("Pacheriya Browser")
             .setContentText("Playing or downloading in the background")
             .setContentIntent(pi).setOngoing(true).build();
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK | ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);

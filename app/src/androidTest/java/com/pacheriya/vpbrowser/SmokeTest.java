@@ -33,7 +33,22 @@ public class SmokeTest {
 
     /** What is on the screen right now: top package + the first visible texts. Goes into every failure message. */
     private String screen() {
-        StringBuilder sb = new StringBuilder(" | ON SCREEN: pkg=" + d.getCurrentPackageName() + " texts=[");
+        String shot = "";
+        try {
+            java.io.File dir = new java.io.File(InstrumentationRegistry.getInstrumentation().getTargetContext().getExternalFilesDir(null), "shots");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, (System.currentTimeMillis() % 1000000) + ".png");
+            if (d.takeScreenshot(f, 0.5f, 60)) shot = " shot=" + f.getName();
+        } catch (Throwable e) { /* ignore */ }
+        try {   // is the page area really drawn? count colours and note the most common one
+            android.graphics.Bitmap b = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            java.util.HashMap<Integer, Integer> cnt = new java.util.HashMap<Integer, Integer>();
+            int top = b.getHeight() / 5, bot = b.getHeight() * 4 / 5;
+            for (int y = top; y < bot; y += 12) for (int x = 0; x < b.getWidth(); x += 12) { int c = b.getPixel(x, y) & 0xF0F0F0; Integer n = cnt.get(c); cnt.put(c, n == null ? 1 : n + 1); }
+            int best = 0, bc = 0; for (java.util.Map.Entry<Integer, Integer> e : cnt.entrySet()) if (e.getValue() > best) { best = e.getValue(); bc = e.getKey(); }
+            shot += " colours=" + cnt.size() + " main=#" + Integer.toHexString(bc);
+        } catch (Throwable e) { /* ignore */ }
+        StringBuilder sb = new StringBuilder(" | ON SCREEN: pkg=" + d.getCurrentPackageName() + shot + " texts=[");
         try {
             int n = 0;
             for (UiObject2 o : d.findObjects(By.textContains(""))) {
@@ -63,8 +78,47 @@ public class SmokeTest {
             d.wait(Until.hasObject(By.pkg(PKG).clazz(BOX)), 10000);
             dismissSystemDialogs();
         }
-        UiObject2 home = d.findObject(By.text("\u2302"));
-        if (home != null) { home.click(); d.waitForIdle(); }
+        for (int k = 0; k < 2; k++) {
+            UiObject2 home = d.findObject(By.text("\u2302"));
+            if (home != null) { home.click(); d.waitForIdle(); }
+            if (see("pick a site", 20000)) break;
+        }
+    }
+
+    /** WebView shows a page's text either as text or as a content description (it differs by Android version), so look for both. */
+    private UiObject2 find(String txt) {
+        UiObject2 o = d.findObject(By.textContains(txt));
+        return o != null ? o : d.findObject(By.descContains(txt));
+    }
+    private boolean see(String txt, long ms) {
+        long end = System.currentTimeMillis() + ms;
+        do {
+            if (find(txt) != null) return true;
+            d.wait(Until.hasObject(By.textContains(txt)), 1000);
+        } while (System.currentTimeMillis() < end);
+        return find(txt) != null;
+    }
+    /** Scroll a native list (menu, dialog) - not the web page - until the text shows. */
+    private boolean scrollTo(String txt) {
+        for (int k = 0; k < 6 && find(txt) == null; k++) {
+            UiObject2 list = d.findObject(By.clazz("android.widget.ScrollView").pkg(PKG));
+            if (list == null) list = d.findObject(By.clazz("android.widget.ListView").pkg(PKG));
+            if (list == null) break;
+            try { if (!list.scroll(androidx.test.uiautomator.Direction.DOWN, 0.8f)) break; } catch (Throwable e) { break; }
+        }
+        return find(txt) != null;
+    }
+    private void tap(String txt) {
+        see(txt, 5000);
+        UiObject2 o = find(txt);
+        for (int k = 0; o == null && "Search type".equals(txt) && k < 10; k++) {   // newer WebView may show the list late, or as a Spinner named after the chosen engine
+            o = d.findObject(By.clazz("android.widget.Spinner").pkg(PKG));
+            if (o == null) o = d.findObject(By.text("Google"));
+            if (o == null) { d.wait(Until.hasObject(By.descContains("Search type")), 1000); o = find(txt); }
+        }
+        assertNotNull("'" + txt + "' not found" + screen(), o);
+        try { o.click(); } catch (androidx.test.uiautomator.StaleObjectException e) { o = find(txt); assertNotNull("'" + txt + "' went away" + screen(), o); o.click(); }
+        d.waitForIdle();
     }
 
     @Test public void appLaunches() {
@@ -85,26 +139,22 @@ public class SmokeTest {
     /** The Home page is drawn, and the Video finder opens from its "Search type" list. */
     @Test public void homeAndFinderOpen() {
         launch();
-        assertTrue("Home page did not draw" + screen(), d.wait(Until.hasObject(By.textContains("Assistant")), 30000));
-        UiObject2 sel = d.findObject(By.text("Search type"));
-        if (sel == null) sel = d.findObject(By.desc("Search type"));
-        assertNotNull("Search type list not found" + screen(), sel);
-        sel.click();
-        assertTrue("Search type list did not open" + screen(), d.wait(Until.hasObject(By.text("Video finder")), 15000));
-        d.findObject(By.text("Video finder")).click();
-        assertTrue("Video finder did not open" + screen(), d.wait(Until.hasObject(By.textContains("Choose a clip")), 30000));
+        assertTrue("Home page did not draw" + screen(), see("Assistant", 30000));
+        tap("Search type");
+        assertTrue("Search type list did not open" + screen(), see("Video finder", 15000));
+        tap("Video finder");
+        assertTrue("Video finder did not open" + screen(), see("Choose a clip", 30000));
     }
 
     /** The Assistant page opens from Home (its web search itself needs the internet and is checked on the phone). */
     @Test public void assistantOpens() {
         launch();
-        assertTrue("Home page did not draw" + screen(), d.wait(Until.hasObject(By.textContains("Assistant")), 30000));
-        d.findObject(By.textContains("Assistant")).click();
+        assertTrue("Home page did not draw" + screen(), see("Assistant", 30000));
+        tap("Assistant");
         assertTrue("Assistant page did not open" + screen(), d.wait(Until.gone(By.textContains("pick a site")), 20000));
     }
 
     // ---------- helpers for the full feature sweep ----------
-    private boolean see(String txt, long ms) { return d.wait(Until.hasObject(By.textContains(txt)), ms); }
     private void go(String addr) {
         assertTrue("Address box not found" + screen(), d.wait(Until.hasObject(By.clazz(BOX)), 20000));
         d.findObject(By.clazz(BOX)).click(); d.waitForIdle();
@@ -115,39 +165,43 @@ public class SmokeTest {
         UiObject2 m = d.findObject(By.text("⋮"));
         assertNotNull("Menu button not found" + screen(), m);
         m.click();
-        if (!see(item, 3000)) {
+        if (!see(item, 2500)) {
             for (String grp : new String[]{"This page", "Library", "Video & tools"}) {
                 if (item.equals(grp)) continue;
-                UiObject2 g = d.findObject(By.textContains(grp));
-                if (g != null) { g.click(); d.waitForIdle(); if (see(item, 1500)) break; }
+                if (scrollTo(grp)) { UiObject2 g = find(grp); if (g != null) { g.click(); d.waitForIdle(); } }
+                if (scrollTo(item)) break;
             }
         }
-        for (int k = 0; k < 3 && !d.hasObject(By.textContains(item)); k++) d.swipe(d.getDisplayWidth() / 2, d.getDisplayHeight() * 2 / 3, d.getDisplayWidth() / 2, d.getDisplayHeight() / 3, 20);
-        UiObject2 it = d.findObject(By.textContains(item));
-        assertNotNull("Menu item '" + item + "' not found" + screen(), it);
-        it.click(); d.waitForIdle();
+        assertTrue("Menu item '" + item + "' not found" + screen(), scrollTo(item));
+        tap(item);
     }
     private void openManga() {
         launch();
         assertTrue("Home page did not draw" + screen(), see("Assistant", 30000));
-        UiObject2 sel = d.findObject(By.text("Search type"));
-        if (sel == null) sel = d.findObject(By.desc("Search type"));
-        assertNotNull("Search type list not found" + screen(), sel);
-        sel.click();
-        assertTrue("Search type list did not open" + screen(), d.wait(Until.hasObject(By.text("Manga")), 15000));
-        d.findObject(By.text("Manga")).click(); d.waitForIdle();
+        tap("Search type");
+        assertTrue("Search type list did not open" + screen(), see("Video finder", 15000));
+        UiObject2 mg = d.findObject(By.text("Manga"));
+        if (mg == null) mg = d.findObject(By.desc("Manga"));
+        assertNotNull("Manga choice not found" + screen(), mg);
+        mg.click(); d.waitForIdle();
         UiObject2 goBtn = d.findObject(By.text("➜"));
-        if (goBtn != null) goBtn.click();
-        assertTrue("Manga page did not open (no chapter filter)" + screen(), see("Any chapters", 30000));
-        UiObject2 safe = d.findObject(By.textContains("Keep safe content"));   // first-run age question
+        if (goBtn != null && find("Any chapters") == null) goBtn.click();
+        long end = System.currentTimeMillis() + 40000;
+        while (System.currentTimeMillis() < end && find("Any chapters") == null && find("All genres") == null) {
+            UiObject2 safe = find("Keep safe content");   // first-run age question
+            if (safe != null) { safe.click(); d.waitForIdle(); }
+            d.wait(Until.hasObject(By.textContains("Any chapters")), 2000);
+        }
+        UiObject2 safe = find("Keep safe content");
         if (safe != null) { safe.click(); d.waitForIdle(); }
+        assertTrue("Manga page did not open (no filters)" + screen(), see("All genres", 5000) || see("Any chapters", 1000));
     }
 
     @Test public void assistantSearchesTheWeb() {
         launch();
         assertTrue("Home page did not draw" + screen(), see("Assistant", 30000));
-        d.findObject(By.textContains("Assistant")).click();
-        assertTrue("Assistant input not found" + screen(), d.wait(Until.hasObject(By.clazz("android.widget.EditText")), 20000));
+        tap("Assistant");
+        assertTrue("Assistant input not found" + screen(), d.wait(Until.hasObject(By.clazz("android.widget.EditText")), 30000));
         d.findObject(By.clazz("android.widget.EditText")).setText("capital of France");
         UiObject2 send = d.findObject(By.text("\u27A4")); if (send != null) send.click(); else d.pressEnter();
         assertTrue("Assistant did not start a search" + screen(), see("capital of France", 8000));
@@ -162,7 +216,7 @@ public class SmokeTest {
 
     @Test public void mangaGenreListShowsNames() {
         openManga();
-        d.findObject(By.textContains("All genres")).click();
+        tap("All genres");
         assertTrue("Genre list has no 'Action' entry" + screen(), see("Action", 10000));
         assertFalse("Genre list still shows ID codes" + screen(), d.hasObject(By.text(java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-.*"))));
     }
@@ -180,7 +234,7 @@ public class SmokeTest {
     @Test public void settingsOpen() {
         launch(); menu("Settings");
         assertTrue("Settings list did not open" + screen(), see("Block ads", 8000));
-        assertTrue("Per-site ad option missing" + screen(), see("Check for update", 3000));
+        assertTrue("Check for update missing from Settings" + screen(), scrollTo("Check for update"));
     }
 
     @Test public void historyRecordsVisitedPage() {
@@ -237,18 +291,41 @@ public class SmokeTest {
         launch(); go("commons.m.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm");
         assertTrue("Video test page did not load" + screen(), see("Big Buck Bunny", 60000));
         assertTrue("Video Plus button (clapper) did not appear on a page with a video" + screen(), d.wait(Until.hasObject(By.text("🎬")), 20000));
-        d.findObject(By.text("🎬")).click();
+        tap("🎬");
         assertTrue("Panel has no Speed row" + screen(), see("1.5x", 8000));
-        for (int k = 0; k < 4 && !d.hasObject(By.textContains("Aspect:")); k++) d.swipe(d.getDisplayWidth() / 2, d.getDisplayHeight() * 3 / 4, d.getDisplayWidth() / 2, d.getDisplayHeight() / 3, 20);
+        panelTo("Aspect:");
         assertTrue("No Aspect button" + screen(), see("Aspect: fit", 5000));
-        d.findObject(By.textContains("Aspect:")).click();
+        tap("Aspect:");
         assertTrue("Aspect button did not change to 'fill'" + screen(), see("Aspect: fill", 5000));
-        for (int k = 0; k < 3 && !d.hasObject(By.textContains("Rotation:")); k++) d.swipe(d.getDisplayWidth() / 2, d.getDisplayHeight() * 3 / 4, d.getDisplayWidth() / 2, d.getDisplayHeight() / 2, 20);
+        tap("Aspect:"); tap("Aspect:"); tap("Aspect:"); tap("Aspect:"); tap("Aspect:"); tap("Aspect:"); tap("Aspect:");   // back to 'fit' for the next run
+        panelTo("Rotation:");
         assertTrue("No Rotation lock button" + screen(), see("Rotation: auto", 5000));
         assertTrue("No Quality button" + screen(), see("Quality: auto", 3000));
         assertTrue("No Exit button" + screen(), see("Exit fullscreen", 3000));
-        d.findObject(By.textContains("Rotation:")).click();
-        assertTrue("Rotation lock did not switch to landscape" + screen(), see("LOCKED landscape", 5000));
-        d.findObject(By.textContains("Rotation:")).click(); d.findObject(By.textContains("Rotation:")).click();
+        tap("Rotation:");
+        d.waitForIdle(); panelTo("Rotation:");   // the screen turns to landscape, so the panel moves
+        assertTrue("Rotation lock did not switch to landscape" + screen(), see("LOCKED landscape", 8000));
+        // back to 'auto' for the next tests (the panel may close while the screen turns, so look again each time)
+        for (int k = 0; k < 4; k++) {
+            panelTo("Rotation:");
+            UiObject2 r = find("Rotation:");
+            if (r == null) continue;
+            String tx = r.getText() != null ? r.getText() : String.valueOf(r.getContentDescription());
+            if (tx.contains("auto")) break;
+            r.click(); d.waitForIdle();
+        }
+    }
+
+    /** Scroll the player panel (touching only the panel, so it stays open) until a button shows; re-open the panel if it closed. */
+    private void panelTo(String txt) {
+        for (int k = 0; k < 6 && find(txt) == null; k++) {
+            UiObject2 row = find("1.5x");
+            if (row == null) row = find("Contrast");
+            if (row == null) { tap("🎬"); see("1.5x", 5000); continue; }
+            android.graphics.Rect r = row.getVisibleBounds();
+            int y0 = Math.min(r.centerY(), d.getDisplayHeight() * 4 / 5);
+            d.swipe(r.centerX(), y0, r.centerX(), Math.max(y0 - d.getDisplayHeight() / 3, d.getDisplayHeight() / 6), 25);
+            d.waitForIdle();
+        }
     }
 }

@@ -66,7 +66,7 @@ final class Diag {
     static synchronized String report() {
         if (sp == null) return "No diagnostics yet.";
         StringBuilder sb = new StringBuilder();
-        sb.append("=== Video Plus Browser diagnostics ===\n");
+        sb.append("=== Pacheriya Browser diagnostics ===\n");
         sb.append("Time: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())).append("\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
           .append(" (Android ").append(Build.VERSION.RELEASE).append(")\n");

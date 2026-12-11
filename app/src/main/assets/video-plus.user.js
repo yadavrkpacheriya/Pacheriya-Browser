@@ -794,7 +794,7 @@
       qb.textContent = nm(cur); qb.classList.toggle('on', cur > 0);
       qb.onclick = function () {
         cur = QS[(QS.indexOf(cur) + 1) % QS.length];
-        try { VPApp.qualitySet(cur); } catch (e) { say('Needs the Video Plus Browser app'); return; }
+        try { VPApp.qualitySet(cur); } catch (e) { say('Needs the Pacheriya Browser app'); return; }
         qb.textContent = nm(cur); qb.classList.toggle('on', cur > 0);
         say(nm(cur) + ' - reloading to apply');
         clearTimeout(qt); qt = setTimeout(function () { try { location.reload(); } catch (e) {} }, 2600);   // waits until you stop tapping
@@ -808,7 +808,7 @@
       ob.textContent = names[cur] || names[0]; ob.classList.toggle('on', cur > 0);
       ob.onclick = function () {
         cur = (cur + 1) % 3;
-        try { VPApp.orientSet(cur); } catch (e) { say('Needs the Video Plus Browser app'); return; }
+        try { VPApp.orientSet(cur); } catch (e) { say('Needs the Pacheriya Browser app'); return; }
         if (cur === 2) unrot();
         ob.textContent = names[cur]; ob.classList.toggle('on', cur > 0); say(names[cur]);
       };
@@ -863,7 +863,7 @@
   }
   var fab = $('#vp-fab'), idleT, panelT;
   function wake() { fab.style.opacity = '1'; clearTimeout(idleT); idleT = setTimeout(function () { if (!panel.classList.contains('on')) fab.style.opacity = '0.12'; }, 3000); }
-  function armPanel() { clearTimeout(panelT); panelT = setTimeout(function () { panel.classList.remove('on'); wake(); }, 6000); }
+  function armPanel() { clearTimeout(panelT); panelT = setTimeout(function () { panel.classList.remove('on'); wake(); }, 15000);   /* 6 s closed it while you were still reading it */ }
   fab.onclick = function () { if (panel.classList.contains('on')) { panel.classList.remove('on'); wake(); } else { build(); panel.classList.add('on'); fab.style.opacity = '1'; armPanel(); } };
   panel.addEventListener('input', armPanel); panel.addEventListener('click', armPanel);
   ['touchstart', 'mousedown', 'scroll', 'keydown'].forEach(function (ev) {
@@ -1054,8 +1054,8 @@
     try { landed = !!(window.VPApp && VPApp.orientGet && VPApp.orientGet() === 1); } catch (x) {}
     try {
       if (window.VPApp && VPApp.orientSet) { VPApp.orientSet(landed ? 0 : 1); say(landed ? 'Rotation: auto' : 'Rotation: landscape'); }
-      else say('Needs the Video Plus Browser app');
-    } catch (x) { say('Needs the Video Plus Browser app'); }
+      else say('Needs the Pacheriya Browser app');
+    } catch (x) { say('Needs the Pacheriya Browser app'); }
     if (barV) showBar(barV, 4000);
   };
   // Fullscreen / exit button on the bar: enter fullscreen on the player box, or

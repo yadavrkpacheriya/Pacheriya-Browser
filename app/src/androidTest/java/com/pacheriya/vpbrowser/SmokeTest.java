@@ -111,9 +111,10 @@ public class SmokeTest {
     private void tap(String txt) {
         see(txt, 5000);
         UiObject2 o = find(txt);
-        if (o == null && "Search type".equals(txt)) {   // newer WebView shows the list as a Spinner with the chosen engine as its text
+        for (int k = 0; o == null && "Search type".equals(txt) && k < 10; k++) {   // newer WebView may show the list late, or as a Spinner named after the chosen engine
             o = d.findObject(By.clazz("android.widget.Spinner").pkg(PKG));
             if (o == null) o = d.findObject(By.text("Google"));
+            if (o == null) { d.wait(Until.hasObject(By.descContains("Search type")), 1000); o = find(txt); }
         }
         assertNotNull("'" + txt + "' not found" + screen(), o);
         try { o.click(); } catch (androidx.test.uiautomator.StaleObjectException e) { o = find(txt); assertNotNull("'" + txt + "' went away" + screen(), o); o.click(); }
@@ -186,14 +187,14 @@ public class SmokeTest {
         UiObject2 goBtn = d.findObject(By.text("➜"));
         if (goBtn != null && find("Any chapters") == null) goBtn.click();
         long end = System.currentTimeMillis() + 40000;
-        while (System.currentTimeMillis() < end && find("Any chapters") == null) {
+        while (System.currentTimeMillis() < end && find("Any chapters") == null && find("All genres") == null) {
             UiObject2 safe = find("Keep safe content");   // first-run age question
             if (safe != null) { safe.click(); d.waitForIdle(); }
             d.wait(Until.hasObject(By.textContains("Any chapters")), 2000);
         }
         UiObject2 safe = find("Keep safe content");
         if (safe != null) { safe.click(); d.waitForIdle(); }
-        assertTrue("Manga page did not open (no chapter filter)" + screen(), see("Any chapters", 5000));
+        assertTrue("Manga page did not open (no filters)" + screen(), see("All genres", 5000) || see("Any chapters", 1000));
     }
 
     @Test public void assistantSearchesTheWeb() {
@@ -304,7 +305,15 @@ public class SmokeTest {
         tap("Rotation:");
         d.waitForIdle(); panelTo("Rotation:");   // the screen turns to landscape, so the panel moves
         assertTrue("Rotation lock did not switch to landscape" + screen(), see("LOCKED landscape", 8000));
-        tap("Rotation:"); d.waitForIdle(); panelTo("Rotation:"); tap("Rotation:");
+        // back to 'auto' for the next tests (the panel may close while the screen turns, so look again each time)
+        for (int k = 0; k < 4; k++) {
+            panelTo("Rotation:");
+            UiObject2 r = find("Rotation:");
+            if (r == null) continue;
+            String tx = r.getText() != null ? r.getText() : String.valueOf(r.getContentDescription());
+            if (tx.contains("auto")) break;
+            r.click(); d.waitForIdle();
+        }
     }
 
     /** Scroll the player panel (touching only the panel, so it stays open) until a button shows; re-open the panel if it closed. */

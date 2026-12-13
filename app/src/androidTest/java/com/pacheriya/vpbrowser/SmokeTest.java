@@ -388,13 +388,16 @@ public class SmokeTest {
     /** Scroll the player panel (touching only the panel, so it stays open) until a button shows; re-open the panel if it closed. */
     private void panelTo(String txt) {
         for (int k = 0; k < 6 && find(txt) == null; k++) {
-            UiObject2 row = null;
-            for (String anchor : new String[]{"1.5x", "Contrast", "Original", "Cinema", "Vivid", "HD boost"}) { row = find(anchor); if (row != null) break; }
-            if (row == null) { tap("🎬"); see("Original", 5000); continue; }   // the panel closed: open it again
-            android.graphics.Rect r;
-            try { r = row.getVisibleBounds(); } catch (androidx.test.uiautomator.StaleObjectException e) { continue; }
-            int y0 = Math.min(r.centerY(), d.getDisplayHeight() * 4 / 5);
-            d.swipe(r.centerX(), y0, r.centerX(), Math.max(y0 - d.getDisplayHeight() / 3, d.getDisplayHeight() / 6), 25);
+            // swipe from the LOWEST visible panel row: starting near the panel's top left almost no room to move
+            android.graphics.Rect r = null;
+            for (String anchor : new String[]{"1.5x", "Contrast", "Original", "Cinema", "Vivid", "HD boost", "Punchy"}) {
+                UiObject2 o = find(anchor); if (o == null) continue;
+                try { android.graphics.Rect b = o.getVisibleBounds(); if (r == null || b.centerY() > r.centerY()) r = b; } catch (androidx.test.uiautomator.StaleObjectException e) { /* re-drew */ }
+            }
+            if (r == null) { tap("🎬"); see("Original", 5000); continue; }   // the panel closed: open it again
+            int h = d.getDisplayHeight(), y0 = Math.min(r.centerY(), h * 4 / 5), y1 = Math.max(y0 - h / 3, h / 8);
+            if (y0 - y1 < h / 10) y1 = Math.max(y0 - h / 10, 1);
+            d.swipe(r.centerX(), y0, r.centerX(), y1, 25);
             d.waitForIdle();
         }
     }

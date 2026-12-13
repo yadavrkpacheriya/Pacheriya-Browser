@@ -18,6 +18,7 @@
       var vs = document.getElementsByTagName('video');
       for (var i = 0; i < vs.length; i++) {
         var v = vs[i], r = v.getBoundingClientRect();
+        if (v.__vpNoCore || (v.closest && v.closest('a[href]'))) continue;   // a thumbnail preview is not a player
         if ((v.currentSrc || v.src || v.querySelector('source')) && r.width >= 120 && r.height >= 80) return true;
       }
     } catch (e) {}

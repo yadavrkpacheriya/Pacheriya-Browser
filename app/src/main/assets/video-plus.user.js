@@ -92,6 +92,9 @@
     // The 'play' event fires the instant any video (even one added later) starts — catch autoplay right here.
     document.addEventListener('play', function (e) {
       var v = e.target; if (!v || v.tagName !== 'VIDEO') return;
+      // A thumbnail preview (a clip inside a link card, or one the site marks as a preview) is never a real player:
+      // don't add controls (that draws Android's grey broken box over the thumbnail) and don't pause it.
+      if (cardPrev(v)) return;
       // give it visible controls once, if the site stripped them and it isn't inside a known player skin
       if (!v.__vpCtl) {
         v.__vpCtl = 1;
@@ -1005,6 +1008,15 @@
     barC.textContent = fmt(v.currentTime);
     barD.textContent = isFinite(v.duration) ? '-' + fmt(v.duration - v.currentTime) : 'LIVE';
     if (!barDrag && isFinite(v.duration) && v.duration > 0) barR.value = Math.round(v.currentTime / v.duration * 1000);
+  }
+  function cardPrev(v) {
+    try {
+      if (v.__vpNoCore) return true;
+      if (v.closest('a[href]')) return true;
+      var p = v.closest('[class*="thumb" i],[class*="preview" i],[class*="mediabook" i],[class*="phimage" i],[class*="teaser" i],[data-mediabook],[data-preview]');
+      if (p) { var r = v.getBoundingClientRect(); return r.width < 700 && (v.muted || v.loop || !isFinite(v.duration) || v.duration < 90); }
+    } catch (e) {}
+    return false;
   }
   function isPrev(v) { return !!(v.loop || v.__vpNoCore || (v.muted && v.autoplay) || (isFinite(v.duration) && v.duration < 90)); }
   function barPlace(v) {

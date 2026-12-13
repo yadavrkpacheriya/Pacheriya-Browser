@@ -233,7 +233,13 @@
       }
     };
     var scan = function () {
-      cands = Array.prototype.filter.call(document.querySelectorAll('a[href]'), function (a) { return a.__vpCard !== undefined ? a.__vpCard : (a.__vpCard = isCard(a)); });
+      // a 'no' is only kept for a few seconds: cards added later (next page, load more) often have no picture size yet when first seen
+      var now = Date.now();
+      cands = Array.prototype.filter.call(document.querySelectorAll('a[href]'), function (a) {
+        if (a.__vpCard === true) return true;
+        if (a.__vpCard === false && now - (a.__vpCardAt || 0) < 4000) return false;
+        a.__vpCard = isCard(a); a.__vpCardAt = now; return a.__vpCard;
+      });
     };
     var pick = function () {
       if (!pvOn() || document.hidden) { stop(); return; }
@@ -249,12 +255,16 @@
     // pick the preview only once scrolling has stopped (it measures every card, which made fast scrolling stutter)
     var sched = function () { if (busy) clearTimeout(busy); busy = setTimeout(function () { busy = 0; pick(); }, 300); };
     var rescan = function () { cands.forEach(function (a) { a.__vpCard = undefined; }); scan(); sched(); };
+    // the site swapped the page in place (next page without a reload): look again
+    var lastHref = location.href;
+    var spaCheck = function () { if (location.href !== lastHref) { lastHref = location.href; stop(); setTimeout(rescan, 700); } };
     if (window === window.top) {
       window.addEventListener('scroll', sched, { passive: true });
       document.addEventListener('touchend', sched, { passive: true, capture: true });
       document.addEventListener('DOMContentLoaded', function () { setTimeout(rescan, 600); });
       window.addEventListener('load', function () { setTimeout(rescan, 800); });
-      setInterval(function () { if (pvOn() && !vpScrolling()) { scan(); pick(); } }, 2500);
+      window.addEventListener('popstate', spaCheck);
+      setInterval(function () { spaCheck(); if (pvOn() && !vpScrolling()) { scan(); pick(); } }, 2500);
     }
   } catch (e) {}
   /* 1. background play: only while the app is in the background, pages are told they are still visible */

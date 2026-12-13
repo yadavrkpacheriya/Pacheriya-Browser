@@ -218,18 +218,36 @@
     var start = function (a) {
       stop(); cur = a;
       var img = a.querySelector('img');
+      // sites swap the thumbnail for an animated preview picture on hover; if that picture fails, put the thumbnail back
+      if (img && !img.__vpErrHook && img.complete && img.naturalWidth) {
+        img.__vpErrHook = 1; var good = img.currentSrc || img.src;
+        img.addEventListener('error', function () { try { if (img.src !== good) { img.removeAttribute('srcset'); img.src = good; } } catch (e) {} });
+      }
       [img, a, a.parentElement].forEach(function (el) { if (el) fire(el, ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove']); });
       var vids = a.querySelectorAll('video');
-      Array.prototype.forEach.call(vids, function (v) { try { v.muted = true; v.loop = true; v.playsInline = true; v.__vpUserOk = 1; v.play(); } catch (e) {} });
-      var url = previewUrl(a);
+      // a preview clip that fails shows Android's grey "broken video" box over the thumbnail: hide it so the picture stays
+      var hideBroken = function (v) { try { v.style.visibility = 'hidden'; } catch (e) {} };
+      Array.prototype.forEach.call(vids, function (v) {
+        try {
+          if (!v.__vpErrHook) { v.__vpErrHook = 1; v.addEventListener('error', function () { hideBroken(v); }, true); v.addEventListener('playing', function () { v.style.visibility = ''; }); }
+          if (v.error || v.networkState === 3) { hideBroken(v); return; }
+          v.muted = true; v.loop = true; v.playsInline = true; v.__vpUserOk = 1; var p = v.play(); if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      });
+      var url = a.__vpNoPrev ? '' : previewUrl(a);
       if (url && !vids.length) {
         var host = img.parentElement || a;
         if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
         var v = document.createElement('video');
         v.src = url; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', '');
-        v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:5;pointer-events:none;background:#000';
+        // stay invisible until the clip really plays; drop it if it fails, so a broken clip never covers the thumbnail
+        v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:5;pointer-events:none;opacity:0;transition:opacity .2s';
         v.__vpNoCore = 1; host.appendChild(v); ov = v;
-        try { v.play(); } catch (e) {}
+        var card = a, drop = function () { card.__vpNoPrev = 1; if (v.parentNode) v.parentNode.removeChild(v); if (ov === v) ov = null; };
+        v.addEventListener('playing', function () { v.style.opacity = '1'; });
+        v.addEventListener('error', drop, true);
+        setTimeout(function () { if (v.parentNode && (v.readyState < 2 || v.error)) drop(); }, 6000);
+        try { var p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
       }
     };
     var scan = function () {

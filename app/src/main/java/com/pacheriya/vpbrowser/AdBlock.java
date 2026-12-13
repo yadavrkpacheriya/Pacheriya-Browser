@@ -120,30 +120,73 @@ final class AdBlock {
         return set;
     }
 
-    /** Is this address on a known ad / pop-up server? Looks at the host only, so a real site's own page is never blocked by its path. */
+    /** Built-in list only: host names and ad-network keywords. */
+    private static boolean builtInHost(String h) {
+        String hh = h;
+        while (hh.indexOf('.') >= 0) {
+            if (SET.contains(hh)) return true;
+            hh = hh.substring(hh.indexOf('.') + 1);
+        }
+        for (String k : HOST_KEYWORDS) if (h.contains(k)) return true;   // catch ad networks on any sub/variant domain
+        return false;
+    }
+    private static boolean extraHost(String h) {
+        java.util.Set<String> ex = extra;
+        if (ex.isEmpty()) return false;
+        String hh = h;
+        while (hh.indexOf('.') >= 0) {
+            if (ex.contains(hh)) return true;
+            hh = hh.substring(hh.indexOf('.') + 1);
+        }
+        return false;
+    }
+    private static String reg(String h) {
+        if (h == null) return "";
+        String[] p = h.toLowerCase(Locale.ROOT).split("\\.");
+        return p.length <= 2 ? h.toLowerCase(Locale.ROOT) : p[p.length - 2] + "." + p[p.length - 1];
+    }
+    private static final java.util.regex.Pattern MEDIA_FILE = java.util.regex.Pattern.compile(
+        ".*\\.(mp4|m4v|webm|mkv|mov|m3u8|mpd|ts|m4s|m4a|aac|mp3|vtt|srt|jpg|jpeg|png|gif|webp|avif|svg)(\\?.*|#.*)?$");
+    /** Video, preview and picture servers: the downloaded lists include some shared CDNs that video sites play
+     *  their clips and previews from, so those are never blocked by the downloaded lists (only by the built-in one). */
+    private static boolean mediaLike(String h, String low) {
+        if (MEDIA_FILE.matcher(low).matches()) return true;
+        if (low.contains("/hls/") || low.contains("/dash/") || low.contains(".m3u8") || low.contains(".mp4") || low.contains("videoplayback")) return true;
+        return h.contains("cdn") || h.contains("video") || h.contains("media") || h.contains("stream") || h.contains("thumb") || h.contains("img")
+            || h.contains("image") || h.contains("static") || h.contains("cloudfront") || h.contains("akamai") || h.contains("fastly")
+            || h.contains("jwp") || h.contains("vimeo") || h.contains("brightcove") || h.contains("imasdk") || h.contains("player");
+    }
+
+    /** Is this address on a known ad / pop-up server? Looks at the host only (for whole pages, pop-ups and redirects). */
     static boolean blockedHost(String url) {
         try {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT);
-            java.util.Set<String> ex = extra;
-            String hh = h;
-            while (hh.indexOf('.') >= 0) {
-                if (SET.contains(hh) || ex.contains(hh)) return true;
-                hh = hh.substring(hh.indexOf('.') + 1);
-            }
-            for (String k : HOST_KEYWORDS) if (h.contains(k)) return true;   // catch ad networks on any sub/variant domain
-        } catch (Exception e) { /* ignore */ }
-        return false;
+            return builtInHost(h) || extraHost(h);
+        } catch (Exception e) { return false; }
     }
 
-    /** For the files a page loads (scripts, images, frames): the host check plus ad-only paths. */
-    static boolean blocked(String url) {
-        if (blockedHost(url)) return true;
+    /** Built-in list only (no downloaded lists). */
+    static boolean builtInBlockedHost(String url) {
+        try { String host = Uri.parse(url).getHost(); return host != null && builtInHost(host.toLowerCase(Locale.ROOT)); }
+        catch (Exception e) { return false; }
+    }
+
+    static boolean blocked(String url) { return blocked(url, null); }
+
+    /** For the files a page loads (scripts, images, frames, video): the built-in host and path checks, plus the downloaded
+     *  lists for third-party files that are not video, previews or pictures. The page's own site is never blocked by those lists. */
+    static boolean blocked(String url, String pageUrl) {
         try {
-            String low = url.toLowerCase(Locale.ROOT);
+            String host = Uri.parse(url).getHost();
+            if (host == null) return false;
+            String h = host.toLowerCase(Locale.ROOT), low = url.toLowerCase(Locale.ROOT);
+            if (builtInHost(h)) return true;
             for (String p : PATHS) if (low.contains(p)) return true;
-        } catch (Exception e) { /* ignore */ }
-        return false;
+            if (mediaLike(h, low)) return false;
+            if (pageUrl != null) { String ph = Uri.parse(pageUrl).getHost(); if (ph != null && reg(ph).equals(reg(h))) return false; }
+            return extraHost(h);
+        } catch (Exception e) { return false; }
     }
 }

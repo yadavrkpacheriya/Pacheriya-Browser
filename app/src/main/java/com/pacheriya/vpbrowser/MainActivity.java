@@ -940,8 +940,9 @@ public class MainActivity extends Activity {
                     }
                     return assetLoader.shouldInterceptRequest(r.getUrl());
                 }
-                if (!r.isForMainFrame() && t.url != null && !(ab(t) && AdBlock.blocked(u))) noteOrigin(t.url, u);
-                if (ab(t) && AdBlock.blocked(u)) {
+                final boolean adFile = ab(t) && AdBlock.blocked(u, t.url);
+                if (!r.isForMainFrame() && t.url != null && !adFile) noteOrigin(t.url, u);
+                if (adFile) {
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
                 if (saver && !r.isForMainFrame()) {
@@ -1017,7 +1018,7 @@ public class MainActivity extends Activity {
                         authHop = authHop || looksLikeLogin(dest, full);
                         if (recentTap) t.navOkUntil = System.currentTimeMillis() + 8000;
                         // A throwaway-TLD host only counts against a jump to ANOTHER site: browsing inside a .top/.fun site is normal.
-                        boolean block = adHost || (crossSite && !serverHop && (sketchy || !authHop) && !recentTap && !(chain && !sketchy));
+                        boolean block = (adHost && (AdBlock.builtInBlockedHost(full) || !recentTap)) || (crossSite && !serverHop && (sketchy || !authHop) && !recentTap && !(chain && !sketchy));
                         if (block && t.pageHost != null) {
                             Diag.bump("redirects_blocked");
                             final String blocked = dest;

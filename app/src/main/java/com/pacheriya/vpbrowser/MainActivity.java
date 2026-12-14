@@ -386,6 +386,7 @@ public class MainActivity extends Activity {
         buildUi();
         setContentView(root);
         checkWebView();                        // warn once if Android System WebView is outdated (breaks captcha/modern sites)
+        { String pxy = sp.getString("proxy", ""); if (!pxy.isEmpty()) applyProxy(pxy); }   // restore the user's proxy choice
         if (orientLock != 0) applyOrient();   // keep the user's rotation lock from last time
         // Keep the keyboard closed unless the user actually taps the address box (stops it popping on tab change / dialog close).
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -1751,7 +1752,8 @@ public class MainActivity extends Activity {
             "Check for update",
             "Clear browsing data",
             (curHostAllowsAds() ? "🚫 Block ads on this site again" : "▶ Allow ads on this site (for sites that demand it)"),
-            "🧪 Clean mode (this tab): " + (cur != null && cur.clean ? "ON" : "off")
+            "🧪 Clean mode (this tab): " + (cur != null && cur.clean ? "ON" : "off"),
+            "🌐 Proxy / unblock sites: " + (sp.getString("proxy", "").isEmpty() ? "off" : "ON")
         };
         new AlertDialog.Builder(this).setTitle("Settings")
             .setItems(items, new DialogInterface.OnClickListener() {
@@ -1820,6 +1822,9 @@ public class MainActivity extends Activity {
                             return;
                         case 16:
                             toggleClean();
+                            return;
+                        case 17:
+                            pickProxy();
                             return;
                     }
                     showSettings();
@@ -1915,6 +1920,75 @@ public class MainActivity extends Activity {
                     .setNegativeButton("Later", null).show();
             }
         } catch (Throwable e) {}
+    }
+
+    /** Proxy / unblock. Routes the browser's traffic through an HTTP proxy so the ISP
+     *  can't see or throttle the destination and blocked sites load. Per-browser (no
+     *  device VPN). Free public proxies are unreliable - a custom/own proxy is best. */
+    private void pickProxy() {
+        final String[] opts = {
+            "Off (direct connection)",
+            "Enter proxy (host:port)…",
+            "How this works / help"
+        };
+        new AlertDialog.Builder(this).setTitle("Proxy / unblock sites")
+            .setItems(opts, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    if (which == 0) { applyProxy(""); toast("Proxy off — direct connection"); }
+                    else if (which == 1) proxyEntry();
+                    else new AlertDialog.Builder(MainActivity.this).setTitle("Proxy / unblock")
+                        .setMessage("A proxy routes this browser's traffic through another server, so your ISP can't see or slow the sites you open, and region-blocked sites load.\n\n"
+                            + "Enter it as host:port, e.g. 51.158.68.26:8811. HTTP and HTTPS proxies work; SOCKS is not supported here.\n\n"
+                            + "Note: free public proxies change and die often — if one stops working, try another, or use a proxy you control for reliability.\n\n"
+                            + "This proxies only this browser, not your whole phone.")
+                        .setPositiveButton("OK", null).show();
+                }
+            }).show();
+    }
+
+    private void proxyEntry() {
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setHint("host:port  (e.g. 51.158.68.26:8811)");
+        in.setText(sp.getString("proxy", ""));
+        in.setInputType(android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        in.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this).setTitle("Enter proxy (host:port)")
+            .setView(in)
+            .setPositiveButton("Use", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    String p = in.getText().toString().trim().replaceAll("^https?://", "");
+                    if (p.isEmpty() || !p.matches("[\\w.\\-]+:\\d{2,5}")) { toast("Enter as host:port, e.g. 1.2.3.4:8080"); return; }
+                    applyProxy(p);
+                }
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Apply (or clear, when proxy is empty) an HTTP proxy override for the whole app's WebViews. */
+    private void applyProxy(final String proxy) {
+        sp.edit().putString("proxy", proxy).apply();
+        try {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                toast("Proxy not supported on this WebView version");
+                return;
+            }
+            androidx.webkit.ProxyController pc = androidx.webkit.ProxyController.getInstance();
+            java.util.concurrent.Executor ex = new java.util.concurrent.Executor() { public void execute(Runnable r) { ui.post(r); } };
+            if (proxy.isEmpty()) {
+                pc.clearProxyOverride(ex, new Runnable() { public void run() { if (cur != null) cur.wv.reload(); } });
+            } else {
+                androidx.webkit.ProxyConfig cfg = new androidx.webkit.ProxyConfig.Builder()
+                    .addProxyRule("http://" + proxy)
+                    .addProxyRule("https://" + proxy)
+                    .addDirect()   // if the proxy fails for a request, fall back to direct so the browser isn't dead
+                    .build();
+                pc.setProxyOverride(cfg, ex, new Runnable() { public void run() {
+                    toast("Proxy on: " + proxy + " — reloading");
+                    if (cur != null) cur.wv.reload();
+                } });
+            }
+        } catch (Throwable e) { toast("Couldn't set proxy: " + e.getMessage()); }
     }
 
     private void exitFullscreen() {

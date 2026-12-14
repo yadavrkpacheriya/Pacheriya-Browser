@@ -303,14 +303,19 @@
      adds as you scroll (feeds, infinite lists) - like a normal browser translate. */
   R.translateNow = function (tl) {
     tl = tl || 'en'; R.auto = tl;
-    var run = function () { try { R.translatePage(tl); } catch (e) {} };
+    var running = false;
+    // Guard against overlap: translatePage walks the DOM, so never start a new
+    // pass while one is in flight - that is what froze heavy infinite-scroll pages.
+    var run = function () { if (running) return; running = true; try { R.translatePage(tl); } catch (e) {} setTimeout(function () { running = false; }, 2500); };
     run();
     if (R.__manualWired) return 'again';
     R.__manualWired = 1;
-    var retry = 0, iv = setInterval(function () { run(); if (++retry > 8) clearInterval(iv); }, 1500);
+    // A few spaced retries for JS-built content, then stop the timer entirely.
+    var retry = 0, iv = setInterval(function () { run(); if (++retry > 4) clearInterval(iv); }, 2500);
     try {
       var pend;
-      new MutationObserver(function () { clearTimeout(pend); pend = setTimeout(run, 1000); })
+      // Long debounce + overlap guard so a constantly-mutating feed can't pile up runs.
+      new MutationObserver(function () { clearTimeout(pend); pend = setTimeout(run, 2500); })
         .observe(document.body, { childList: true, subtree: true });
     } catch (e) {}
     return 'ok';
@@ -325,12 +330,13 @@
        as you scroll (feeds, infinite lists). Runs a short while after each change, batched. */
     if (autoTl && !reopen && !R.on && !R.__autoWired) {
       R.__autoWired = 1;
-      var run = function () { try { R.translatePage(autoTl); } catch (e) {} };
+      var running = false;
+      var run = function () { if (running) return; running = true; try { R.translatePage(autoTl); } catch (e) {} setTimeout(function () { running = false; }, 2500); };
       run();
-      var retry = 0, iv = setInterval(function () { run(); if (++retry > 6) clearInterval(iv); }, 1500);   // catch JS-built content
+      var retry = 0, iv = setInterval(function () { run(); if (++retry > 4) clearInterval(iv); }, 2500);   // catch JS-built content
       try {
         var pend;
-        new MutationObserver(function () { clearTimeout(pend); pend = setTimeout(run, 1200); })
+        new MutationObserver(function () { clearTimeout(pend); pend = setTimeout(run, 2500); })
           .observe(document.body, { childList: true, subtree: true });
       } catch (e) {}
     }

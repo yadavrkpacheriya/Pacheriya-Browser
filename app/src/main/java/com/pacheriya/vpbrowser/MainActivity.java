@@ -616,7 +616,7 @@ public class MainActivity extends Activity {
                     if (nid2 == 0) goBack();
                     else if (nid2 == 1) { if (cur.wv.canGoForward()) cur.wv.goForward(); else toast("No page to go forward to"); }
                     else if (nid2 == 2) cur.wv.loadUrl(HOME);
-                    else cur.wv.reload();
+                    else doReload(cur);
                 }
             });
             if (nid2 == 3) { // long-press Reload = rescue a stuck/frozen page (stop autoplay, unlock scroll, kill overlays)
@@ -728,7 +728,7 @@ public class MainActivity extends Activity {
             if (t.wv.getParent() != null) ((ViewGroup) t.wv.getParent()).removeView(t.wv);
             t.swipe.addView(t.wv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             t.swipe.setOnRefreshListener(new androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener() {
-                public void onRefresh() { ft.wv.reload(); ui.postDelayed(new Runnable() { public void run() { if (ft.swipe != null) ft.swipe.setRefreshing(false); } }, 1200); }
+                public void onRefresh() { doReload(ft); ui.postDelayed(new Runnable() { public void run() { if (ft.swipe != null) ft.swipe.setRefreshing(false); } }, 1200); }
             });
         }
         if (t.swipe.getParent() != null) ((ViewGroup) t.swipe.getParent()).removeView(t.swipe);
@@ -1051,6 +1051,10 @@ public class MainActivity extends Activity {
             }
 
             @Override public void onPageStarted(WebView v, String u, Bitmap f) {
+                // Keep the REAL site URL. The built-in "Can't open this page" error is a
+                // data: page - if we stored that as t.url, every refresh would reload the
+                // error page instead of retrying the real site (stuck on a blank data:).
+                if (u != null && u.startsWith("data:")) { t.swipeOff = false; if (t.swipe != null) t.swipe.setEnabled(true); return; }
                 t.url = u;
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
@@ -1143,7 +1147,7 @@ public class MainActivity extends Activity {
             }
             // SPA sites (e.g. WTR-LAB chapters) change the URL via JS without a full reload — catch those for history.
             @Override public void doUpdateVisitedHistory(WebView v, String u, boolean isReload) {
-                if (u == null) return;
+                if (u == null || u.startsWith("data:")) return;   // ignore the error data: page (keep the real URL)
                 t.url = u;
                 // the title here can still be the PREVIOUS page's (it saved pages under the wrong name): let onReceivedTitle fill it
                 if (!t.incognito && u.startsWith("http")) Store.addHistory(sp, null, u);
@@ -1626,6 +1630,19 @@ public class MainActivity extends Activity {
 
     private long lastCustomTab = 0;
     private long lastNeedsChrome = 0;
+
+    /** Refresh the REAL page. If the WebView is currently showing our data: error
+     *  page (or anything non-http), reload the real URL we remembered instead, so
+     *  refresh retries the site rather than reloading a blank error page. */
+    private void doReload(Tab t) {
+        if (t == null || t.wv == null) return;
+        String cur = t.wv.getUrl();
+        if ((cur == null || cur.startsWith("data:") || !cur.startsWith("http")) && t.url != null && t.url.startsWith("http")) {
+            t.wv.loadUrl(t.url);
+        } else {
+            t.wv.reload();
+        }
+    }
     /** Identity-provider sign-in hosts that block the default WebView UA. */
     /** Sign-in and payment hops by their address: login., auth., sso., accounts., id., pay. hosts and /login, /oauth, /signin paths. */
     private boolean looksLikeLogin(String host, String url) {
@@ -3183,7 +3200,7 @@ public class MainActivity extends Activity {
         switch (id) {
             case 1: newTab(HOME); break;
             case 2: newTab(HOME, true); toast("Private tab: no history saved"); break;
-            case 3: cur.wv.reload(); break;
+            case 3: doReload(cur); break;
             case 4: if (cur.wv.canGoForward()) cur.wv.goForward(); break;
             case 5: showFind(); break;
             case 6:

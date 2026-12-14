@@ -833,7 +833,14 @@ public class MainActivity extends Activity {
                 x.setText("\u2715"); x.setTextColor(0xFF9A9AA6); x.setTextSize(15);
                 x.setPadding(dp(6), dp(2), dp(8), dp(4));
                 final android.app.Dialog fd = dlg;
-                x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeTab(t); fd.dismiss(); if (!tabs.isEmpty()) showTabs(); } });
+                final FrameLayout cardRef = card;
+                x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                    // Remove this card in place (smooth) instead of rebuilding the whole grid.
+                    closeTab(t);
+                    if (tabs.isEmpty()) { fd.dismiss(); return; }
+                    cardRef.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(140)
+                        .withEndAction(new Runnable() { public void run() { try { ((ViewGroup) cardRef.getParent()).removeView(cardRef); } catch (Throwable e) {} ht.setText(tabs.size() + (tabs.size() == 1 ? " tab" : " tabs")); } }).start();
+                } });
                 tr.addView(x);
                 cc.addView(tr);
                 // thumbnail
@@ -844,6 +851,9 @@ public class MainActivity extends Activity {
                 if (bm != null) iv.setImageBitmap(bm);
                 cc.addView(iv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, th));
                 card.addView(cc);
+                android.util.TypedValue tvc = new android.util.TypedValue();
+                getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tvc, true);
+                card.setForeground(getResources().getDrawable(tvc.resourceId, getTheme()));
                 card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { select(t); dlg.dismiss(); } });
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(tw, ViewGroup.LayoutParams.WRAP_CONTENT);
                 clp.setMargins(dp(5), dp(5), dp(5), dp(5));
@@ -3242,41 +3252,84 @@ public class MainActivity extends Activity {
         View qdiv = new View(this); qdiv.setBackgroundColor(0x1AFFFFFF);
         box.addView(qdiv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
-        /* most-used, always visible */
-        box.addView(menuItem(pop, "\u2728", "Assistant", 25));
-        box.addView(menuItem(pop, "\uFF0B", "New tab", 1));
-        box.addView(menuItem(pop, "\u27F3", "Reload", 3));
-
-        /* collapsible groups */
         boolean desktop = cur != null && (cur.uaMode >= 0 ? cur.uaMode : uaMode) == 1;
         boolean ieOn = cur != null && cur.uaMode == 3;
-        addGroup(pop, box, "\uD83D\uDCC4", "This page", new Object[][]{
-            {"\uD83D\uDD12", "New private tab", 2}, {"\u21AA", "Share", 14}, {"\uD83D\uDD17", "Copy link", 13},
-            {"\uD83D\uDD0D", "Find in page", 5}, {"\uD83D\uDCD6", "Reading mode", 19}, {"\uD83C\uDF10", "Translate page", 11},
-            {"\uD83D\uDDA5", desktop ? "Desktop site: ON" : "Desktop site", 30}, {"\u2795", "Add to Home screen", 31},
-            {"\uD83D\uDD10", "Open in Chrome (logins / passkeys)", 34},
-            {"\uD83D\uDCF9", ieOn ? "IE / camera mode: ON" : "Open in IE / camera mode", 33}
-        });
-        addGroup(pop, box, "\uD83D\uDCDA", "Library", new Object[][]{
-            {"\uD83D\uDCD1", "Bookmarks", 7}, {"\uD83D\uDD53", "History", 8}, {"\u2B07", "Downloads & videos", 12}
-        });
-        addGroup(pop, box, "\u25B6", "Video & tools", new Object[][]{
-            {"\u25B6", "Video Plus panel", 10}, {"\u25A2", "Float video (PiP)", 9}, {"\uD83D\uDD0E", "Find full video", 23},
-            {"\uD83D\uDCF9", "Camera live view", 24}, {"\uD83D\uDDBC", picTr ? "Picture translate: ON" : "Picture translate", 22},
-            {"\u25B6", autoPrev ? "Video previews: ON" : "Video previews", 21},
-            {"\uD83C\uDF10", autoTr.isEmpty() ? "Auto-translate: off" : "Auto-translate: " + autoTr.toUpperCase(), 20},
-            {saver ? "\uD83D\uDCC9" : "\uD83D\uDCCA", saver ? "Data saver: ON" : "Data saver", 18}
-        });
 
-        /* bottom, always visible */
-        View div = new View(this); div.setBackgroundColor(0x22FFFFFF);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)); dl.topMargin = dp(4); dl.bottomMargin = dp(4);
-        box.addView(div, dl);
-        box.addView(menuItem(pop, "\u2699", "Settings", 15));
-        box.addView(menuItem(pop, "\uD83E\uDE7A", "Diagnostics", 26));
-        box.addView(menuItem(pop, "\u2715", "Exit", 17));
+        /* Compact CARD GRID: every action is a small card (icon + short name), 4 per row,
+           grouped under tiny section headers. Scannable and takes far less space. */
+        gridHead(box, "Quick");
+        gridGroup(pop, box, new Object[][]{
+            {"\u2728", "Assistant", 25}, {"\uFF0B", "New tab", 1}, {"\uD83D\uDD12", "Private", 2}, {"\u27F3", "Reload", 3}
+        });
+        gridHead(box, "This page");
+        gridGroup(pop, box, new Object[][]{
+            {"\u21AA", "Share", 14}, {"\uD83D\uDD17", "Copy link", 13}, {"\uD83D\uDD0D", "Find", 5}, {"\uD83D\uDCD6", "Reader", 19},
+            {"\uD83C\uDF10", "Translate", 11}, {"\uD83D\uDDA5", desktop ? "Desktop\u2713" : "Desktop", 30}, {"\u2795", "To Home", 31}, {"\uD83D\uDD10", "Chrome", 34},
+            {"\uD83D\uDCF9", ieOn ? "IE\u2713" : "IE mode", 33}
+        });
+        gridHead(box, "Library");
+        gridGroup(pop, box, new Object[][]{
+            {"\uD83D\uDCD1", "Bookmarks", 7}, {"\uD83D\uDD53", "History", 8}, {"\u2B07", "Downloads", 12}
+        });
+        gridHead(box, "Video & tools");
+        gridGroup(pop, box, new Object[][]{
+            {"\u25B6", "Player", 10}, {"\u25A2", "PiP", 9}, {"\uD83D\uDD0E", "Find video", 23}, {"\uD83D\uDCF9", "Camera", 24},
+            {"\uD83D\uDDBC", picTr ? "Pic tr\u2713" : "Pic tr", 22}, {"\u25B6", autoPrev ? "Preview\u2713" : "Preview", 21},
+            {"\uD83C\uDF10", autoTr.isEmpty() ? "Auto-tr" : "Auto " + autoTr.toUpperCase(), 20}, {saver ? "\uD83D\uDCC9" : "\uD83D\uDCCA", saver ? "Saver\u2713" : "Saver", 18}
+        });
+        gridHead(box, "More");
+        gridGroup(pop, box, new Object[][]{
+            {"\u2699", "Settings", 15}, {"\uD83E\uDE7A", "Debug", 26}, {"\u2715", "Exit", 17}
+        });
 
         pop.showAtLocation(root, Gravity.TOP | Gravity.END, dp(4), dp(52));
+    }
+
+    /** Tiny dim section label above a card grid. */
+    private void gridHead(LinearLayout box, String title) {
+        TextView h = new TextView(this);
+        h.setText(title.toUpperCase());
+        h.setTextColor(0xFF7E8089); h.setTextSize(10.5f); h.setLetterSpacing(0.08f);
+        h.setPadding(dp(10), dp(8), dp(10), dp(4));
+        box.addView(h);
+    }
+
+    /** Lay actions out as a 4-column grid of compact cards (icon on top, short name under). */
+    private void gridGroup(final PopupWindow pop, LinearLayout box, Object[][] items) {
+        final int cols = 4;
+        LinearLayout row = null;
+        for (int i = 0; i < items.length; i++) {
+            if (i % cols == 0) {
+                row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+                box.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            row.addView(menuCard(pop, (String) items[i][0], (String) items[i][1], (Integer) items[i][2]));
+        }
+        // pad the last row so cards keep their column width
+        if (row != null) { int rem = (cols - (items.length % cols)) % cols; for (int k = 0; k < rem; k++) { View sp2 = new View(this); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f); row.addView(sp2, lp); } }
+    }
+
+    /** One compact card: icon + short label, fixed to 1/4 width, tap runs the action. */
+    private View menuCard(final PopupWindow pop, String icon, String label, final int id) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(2), dp(10), dp(2), dp(10));
+        GradientDrawable cbg = new GradientDrawable();
+        cbg.setColor(0x14FFFFFF); cbg.setCornerRadius(dp(12));
+        c.setBackground(cbg);
+        android.util.TypedValue tv = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+        c.setForeground(getResources().getDrawable(tv.resourceId, getTheme()));
+        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(20); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFE2B33C);
+        TextView tx = new TextView(this); tx.setText(label); tx.setTextColor(0xFFD2D2DE); tx.setTextSize(10.5f); tx.setGravity(Gravity.CENTER);
+        tx.setSingleLine(true); tx.setMaxLines(1); tx.setPadding(0, dp(4), 0, 0);
+        c.addView(ic); c.addView(tx);
+        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (pop != null) pop.dismiss(); menuAction(id); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+        c.setLayoutParams(lp);
+        return c;
     }
 
     private void addGroup(final PopupWindow pop, final LinearLayout box, String icon, String title, final Object[][] items) {

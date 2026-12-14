@@ -456,7 +456,8 @@ public class MainActivity extends Activity {
         urlBox.setSelectAllOnFocus(true);
         // URI input type disables suggestions; use plain text + no-suggestions flag so the custom dropdown works and the keyboard still behaves.
         urlBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        urlBox.setImeOptions(EditorInfo.IME_ACTION_GO);
+        // No full-screen keyboard editor (it hides the page and the address bar, e.g. in landscape)
+        urlBox.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
         urlBox.setBackground(null);
         urlBox.setPadding(dp(6), dp(8), dp(10), dp(8));
         setupUrlSuggestions();

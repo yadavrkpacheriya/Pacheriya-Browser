@@ -1095,7 +1095,9 @@ public class MainActivity extends Activity {
                 t.media.clear();
                 t.entries.clear(); t.covered.clear(); t.gen++; t.pending = 0; t.panelOpen = false; t.autoShown = false;
                 if (t == cur) {
-                    ((android.widget.AutoCompleteTextView) urlBox).setText(u.startsWith("file:") ? "" : u, false);
+                    // Show the real site in the address bar - never a file:/data: page.
+                    String show = (u.startsWith("file:") || u.startsWith("data:")) ? (t.url != null && t.url.startsWith("http") ? t.url : "") : u;
+                    ((android.widget.AutoCompleteTextView) urlBox).setText(show, false);
                     setLock(u);
                     refreshBadge();
                 }
@@ -2823,8 +2825,20 @@ public class MainActivity extends Activity {
     }
 
     private void goBack() {
-        if (cur != null && cur.wv.canGoBack()) cur.wv.goBack();
-        else if (tabs.size() > 1) closeTab(cur);
+        if (cur != null && cur.wv.canGoBack()) {
+            cur.wv.goBack();
+            // If we land on our data: error page, skip it (go back once more, or
+            // reload the real URL) so Back never strands the user on a blank page.
+            final Tab b = cur;
+            ui.postDelayed(new Runnable() { public void run() {
+                if (b != cur || b.wv == null) return;
+                String u = b.wv.getUrl();
+                if (u != null && u.startsWith("data:")) {
+                    if (b.wv.canGoBack()) b.wv.goBack();
+                    else if (b.url != null && b.url.startsWith("http")) b.wv.loadUrl(b.url);
+                }
+            } }, 350);
+        } else if (tabs.size() > 1) closeTab(cur);
     }
 
     private View menuItem(final PopupWindow pop, String icon, String label, final int id) {

@@ -2482,37 +2482,62 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void trAsync(final int id, final String text, final String tl) {
             new Thread(new Runnable() {
                 public void run() {
-                    String res = "";
-                    try {
-                        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&tl=" + Uri.encode(tl)).openConnection();
-                        h.setRequestMethod("POST");
-                        h.setDoOutput(true);
-                        h.setConnectTimeout(10000);
-                        h.setReadTimeout(20000);
-                        h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
-                        h.setRequestProperty("User-Agent", "Mozilla/5.0");
-                        java.io.OutputStream os = h.getOutputStream();
-                        os.write(("q=" + java.net.URLEncoder.encode(text, "UTF-8")).getBytes("UTF-8"));
-                        os.close();
-                        if (h.getResponseCode() == 200) {
-                            java.io.InputStream in = h.getInputStream();
-                            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                            byte[] b = new byte[8192];
-                            int n;
-                            while ((n = in.read(b)) > 0) bo.write(b, 0, n);
-                            in.close();
-                            org.json.JSONArray segs = new org.json.JSONArray(bo.toString("UTF-8")).getJSONArray(0);
-                            StringBuilder sb = new StringBuilder();
-                            for (int i = 0; i < segs.length(); i++) sb.append(segs.getJSONArray(i).optString(0, ""));
-                            res = sb.toString();
-                        }
-                    } catch (Exception e) { res = ""; }
-                    final String r = res;
+                    String res = transMulti(text, tl);
+                    final String r = res == null ? "" : res;
                     ui.post(new Runnable() { public void run() { try { t.wv.evaluateJavascript("window.__vpTr&&window.__vpTr(" + id + "," + org.json.JSONObject.quote(r) + ")", null); } catch (Exception e) { /* ignore */ } } });
                 }
             }).start();
         }
         @JavascriptInterface public void playing(boolean p) { if (p) lastPlayTs = SystemClock.uptimeMillis(); }
+    }
+
+    /** Translate text, trying several endpoints in order so one blocked/unreachable
+     *  host on the user's network doesn't kill translation. Returns null on total failure. */
+    private String transMulti(String text, String tl) {
+        // 1) Google gtx via GET (most reliable; works on most networks)
+        String[] googleHosts = { "https://translate.googleapis.com", "https://clients5.google.com", "https://translate.google.com" };
+        for (String host : googleHosts) {
+            try {
+                String url = host + "/translate_a/single?client=gtx&sl=auto&tl=" + Uri.encode(tl) + "&dt=t&q=" + Uri.encode(text);
+                String body = httpGet(url, 9000);
+                if (body != null && body.startsWith("[")) {
+                    org.json.JSONArray segs = new org.json.JSONArray(body).getJSONArray(0);
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < segs.length(); i++) sb.append(segs.getJSONArray(i).optString(0, ""));
+                    if (sb.length() > 0) return sb.toString();
+                }
+            } catch (Throwable e) { /* try next */ }
+        }
+        // 2) MyMemory fallback (different provider, different network path)
+        try {
+            String url = "https://api.mymemory.translated.net/get?q=" + Uri.encode(text) + "&langpair=" + Uri.encode("auto|" + tl);
+            String body = httpGet(url, 9000);
+            if (body != null && body.startsWith("{")) {
+                org.json.JSONObject o = new org.json.JSONObject(body);
+                String t = o.optJSONObject("responseData") != null ? o.getJSONObject("responseData").optString("translatedText", "") : "";
+                if (t.length() > 0) return t;
+            }
+        } catch (Throwable e) { /* give up */ }
+        return null;
+    }
+
+    private String httpGet(String url, int timeout) {
+        java.net.HttpURLConnection h = null;
+        try {
+            h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            h.setConnectTimeout(timeout);
+            h.setReadTimeout(timeout);
+            h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36");
+            h.setRequestProperty("Accept", "*/*");
+            if (h.getResponseCode() != 200) return null;
+            java.io.InputStream in = h.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192]; int n;
+            while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+            in.close();
+            return bo.toString("UTF-8");
+        } catch (Throwable e) { return null; }
+        finally { if (h != null) try { h.disconnect(); } catch (Throwable e) {} }
     }
 
     private void addMedia(final Tab t, final String u) {

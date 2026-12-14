@@ -349,9 +349,14 @@ public class MainActivity extends Activity {
         // OAuth redirects and leaves a blank stuck page (e.g. /gsi/transform).
         String authGate = "(function(){try{var h=(location.hostname||'').toLowerCase(),p=(location.pathname||'').toLowerCase();"
             + "var A=['accounts.google.com','accounts.youtube.com','gds.google.com','login.microsoftonline.com','login.live.com','login.microsoft.com','appleid.apple.com','oauth','auth0.com','okta.com','accounts.spotify.com','auth.','signin.','login.',"
+            + "'github.com','gitlab.com','bitbucket.org','discord.com/oauth','discord.com/login','slack.com','linkedin.com/oauth','api.twitter.com/oauth','x.com/i/oauth','facebook.com/login','facebook.com/dialog','facebook.com/v','id.atlassian.com','login.yahoo.com','amazon.com/ap/','signin.aws',"
             + "'challenges.cloudflare.com','hcaptcha.com','.hcaptcha.com','recaptcha.net','www.google.com/recaptcha','turnstile',"
             + "'.bank','netbanking','onlinesbi','hdfcbank','icicibank','axisbank','paytm','phonepe','razorpay','payu','billdesk','npci','upi','.gov.in','incometax','gst.gov','uidai','digilocker','irctc'];"
-            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||/\\/(gsi|oauth|oauth2|signin|sign_in|sso|saml|authorize|recaptcha|turnstile|cdn-cgi\\/challenge|checkout|payment|netbanking)(\\/|$|\\?)/.test(p);"
+            + "var qs=(location.search||'');"
+            // generic OAuth/login detection by URL shape - catches any provider, so new ones don't keep breaking:
+            + "var oauthLike=/\\/(gsi|oauth|oauth2|openid|signin|sign_in|sso|saml|authorize|authenticate|login\\/oauth|connect\\/authorize|recaptcha|turnstile|cdn-cgi\\/challenge|checkout|payment|netbanking)(\\/|$|\\?)/.test(p)"
+            + "||/[?&](redirect_uri|client_id|response_type|sso|saml|oauth_token)=/.test(qs);"
+            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||oauthLike;"
             + "}catch(e){window.__vpSkip=false;}})();";
         // guard css + player IIFEs so they also no-op on auth pages
         String g = "if(!window.__vpSkip){", gz = "}\n";

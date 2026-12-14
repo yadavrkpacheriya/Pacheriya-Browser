@@ -357,7 +357,13 @@ public class MainActivity extends Activity {
             + "var oauthLike=/\\/(gsi|oauth|oauth2|openid|signin|sign_in|sso|saml|authorize|authenticate|login\\/oauth|connect\\/authorize|recaptcha|turnstile|cdn-cgi\\/challenge|checkout|payment|netbanking)(\\/|$|\\?)/.test(p)"
             + "||/[?&](redirect_uri|client_id|response_type|sso|saml|oauth_token)=/.test(qs);"
             + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||oauthLike;"
-            + "}catch(e){window.__vpSkip=false;}})();";
+            + "}catch(e){window.__vpSkip=false;}"
+            // Passkey/WebAuthn catcher (runs on EVERY page, even skip ones): Android
+            // WebView can't do passkeys, so when a page asks for one we tell native to
+            // offer 'Open in Chrome' instead of failing silently.
+            + "try{if(navigator.credentials){var _g=navigator.credentials.get?navigator.credentials.get.bind(navigator.credentials):null;"
+            + "if(_g)navigator.credentials.get=function(o){try{if(o&&o.publicKey&&window.VPApp&&VPApp.needsChrome)VPApp.needsChrome('passkey');}catch(e){}return _g(o);};}}catch(e){}"
+            + "})();";
         // guard css + player IIFEs so they also no-op on auth pages
         String g = "if(!window.__vpSkip){", gz = "}\n";
         injected = adFlag + "\n" + authGate + "\n" + asset("vp-core.js") + "\n" + g + css + gz + g + vp + gz;
@@ -1619,6 +1625,7 @@ public class MainActivity extends Activity {
     }
 
     private long lastCustomTab = 0;
+    private long lastNeedsChrome = 0;
     /** Identity-provider sign-in hosts that block the default WebView UA. */
     /** Sign-in and payment hops by their address: login., auth., sso., accounts., id., pay. hosts and /login, /oauth, /signin paths. */
     private boolean looksLikeLogin(String host, String url) {
@@ -2072,6 +2079,25 @@ public class MainActivity extends Activity {
             }).start();
         }
         @JavascriptInterface public void toast(final String s) { ui.post(new Runnable() { public void run() { MainActivity.this.toast(s); } }); }
+        // A page asked for a passkey, which Android WebView can't do. Offer to open
+        // it in real Chrome (which can), instead of letting the login fail silently.
+        @JavascriptInterface public void needsChrome(final String why) {
+            ui.post(new Runnable() { public void run() {
+                if (System.currentTimeMillis() - lastNeedsChrome < 8000) return;   // don't nag
+                lastNeedsChrome = System.currentTimeMillis();
+                final String u = (cur != null) ? cur.url : null;
+                if (u == null || !u.startsWith("http")) return;
+                try {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("This sign-in needs Chrome")
+                        .setMessage("This page uses a passkey / secure sign-in that Android's in-app browser can't do. "
+                            + "Open it in Chrome to finish signing in — you'll come back here after.")
+                        .setPositiveButton("Open in Chrome", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) { openInCustomTab(u); } })
+                        .setNegativeButton("Not now", null).show();
+                } catch (Throwable e) {}
+            } });
+        }
         @JavascriptInterface public void askMediaPerm() {
             ui.post(new Runnable() { public void run() {
                 try {
@@ -3093,6 +3119,7 @@ public class MainActivity extends Activity {
             {"\uD83D\uDD12", "New private tab", 2}, {"\u21AA", "Share", 14}, {"\uD83D\uDD17", "Copy link", 13},
             {"\uD83D\uDD0D", "Find in page", 5}, {"\uD83D\uDCD6", "Reading mode", 19}, {"\uD83C\uDF10", "Translate page", 11},
             {"\uD83D\uDDA5", desktop ? "Desktop site: ON" : "Desktop site", 30}, {"\u2795", "Add to Home screen", 31},
+            {"\uD83D\uDD10", "Open in Chrome (logins / passkeys)", 34},
             {"\uD83D\uDCF9", ieOn ? "IE / camera mode: ON" : "Open in IE / camera mode", 33}
         });
         addGroup(pop, box, "\uD83D\uDCDA", "Library", new Object[][]{
@@ -3236,6 +3263,12 @@ public class MainActivity extends Activity {
                     applyUa(cur); cur.wv.reload();
                     toast(cur.uaMode == 3 ? "IE / camera mode on — old-browser camera pages should work now" : "Normal mode");
                 }
+                break;
+            }
+            case 34: { // Open this page in Chrome (real browser) for passkeys / Google / logins the WebView can't do
+                if (cur != null && cur.url != null && cur.url.startsWith("http")) {
+                    if (!openInCustomTab(cur.url)) toast("Install Google Chrome to use this");
+                } else toast("Open a web page first");
                 break;
             }
         }

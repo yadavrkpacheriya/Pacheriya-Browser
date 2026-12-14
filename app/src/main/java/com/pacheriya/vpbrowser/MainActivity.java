@@ -3232,7 +3232,17 @@ public class MainActivity extends Activity {
                 cur.wv.evaluateJavascript("(function(){var r=document.querySelector('#vplus-root');if(r){r.style.display='block';var f=r.querySelector('#vp-fab');if(f)f.click();}})()", null);
                 break;
             case 11:
-                if (cur.url.startsWith("http")) cur.wv.loadUrl("https://translate.google.com/translate?sl=auto&tl=en&u=" + Uri.encode(cur.url));
+                // Translate the page IN PLACE (via our own translate bridge), not through
+                // Google's translate.google.com proxy - that proxy refuses many pages
+                // ("Can't translate this page"). This works on any site the user can open.
+                if (cur != null && cur.url != null && cur.url.startsWith("http")) {
+                    toast("Translating this page to English…");
+                    cur.wv.evaluateJavascript(
+                        readerJs + ";(function(){try{if(window.__vpReader&&__vpReader.translatePage){__vpReader.translatePage('en');return 'ok';}return 'noR';}catch(e){return 'err';}})();",
+                        new android.webkit.ValueCallback<String>() { public void onReceiveValue(String s) {
+                            if (s != null && s.contains("noR")) toast("Can't translate this page type");
+                        } });
+                }
                 break;
             case 12:
                 if (cur != null) cur.wv.loadUrl("file:///android_asset/library.html");

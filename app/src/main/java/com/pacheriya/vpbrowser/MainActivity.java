@@ -3237,10 +3237,17 @@ public class MainActivity extends Activity {
                 // ("Can't translate this page"). This works on any site the user can open.
                 if (cur != null && cur.url != null && cur.url.startsWith("http")) {
                     toast("Translating this page to English…");
-                    cur.wv.evaluateJavascript(
-                        readerJs + ";(function(){try{if(window.__vpReader&&__vpReader.translatePage){__vpReader.translatePage('en');return 'ok';}return 'noR';}catch(e){return 'err';}})();",
+                    // reader.js (__vpReader) is already injected on every http page. Call its
+                    // in-place translator. Re-inject readerJs ONLY if it's somehow missing.
+                    final WebView tw = cur.wv;
+                    tw.evaluateJavascript("(window.__vpReader&&__vpReader.translateNow)?'have':'miss'",
                         new android.webkit.ValueCallback<String>() { public void onReceiveValue(String s) {
-                            if (s != null && s.contains("noR")) toast("Can't translate this page type");
+                            boolean have = s != null && s.contains("have");
+                            String js = (have ? "" : readerJs + ";")
+                                + "(function(){try{__vpReader.translateNow('en');return 'ok';}catch(e){return 'err:'+e;}})();";
+                            tw.evaluateJavascript(js, new android.webkit.ValueCallback<String>() { public void onReceiveValue(String r) {
+                                if (r != null && r.contains("err")) toast("Translate error on this page");
+                            } });
                         } });
                 }
                 break;

@@ -299,6 +299,22 @@
   }
   function off() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); R.on = false; chrome(false); try { VPApp.swipeEnable(true); } catch (e) {} try { sessionStorage.removeItem('__vpReopen'); } catch (e) {} }
   R.toggle = function () { if (R.on) off(); else on(); };
+  /* Manual "Translate page": translate now AND keep translating content the page
+     adds as you scroll (feeds, infinite lists) - like a normal browser translate. */
+  R.translateNow = function (tl) {
+    tl = tl || 'en'; R.auto = tl;
+    var run = function () { try { R.translatePage(tl); } catch (e) {} };
+    run();
+    if (R.__manualWired) return 'again';
+    R.__manualWired = 1;
+    var retry = 0, iv = setInterval(function () { run(); if (++retry > 8) clearInterval(iv); }, 1500);
+    try {
+      var pend;
+      new MutationObserver(function () { clearTimeout(pend); pend = setTimeout(run, 1000); })
+        .observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
+    return 'ok';
+  };
   /* page(): called on every load. If the user was reading and tapped Next/Prev (or we navigated for them),
      reopen reader mode automatically so they never leave it. Retries while the JS page builds its content. */
   R.page = function (autoTl) {

@@ -1053,9 +1053,9 @@ public class MainActivity extends Activity {
             @Override public void onPageStarted(WebView v, String u, Bitmap f) {
                 // Keep the REAL site URL. The built-in "Can't open this page" error is a
                 // data: page - if we stored that as t.url, every refresh would reload the
-                // error page instead of retrying the real site (stuck on a blank data:).
-                if (u != null && u.startsWith("data:")) { t.swipeOff = false; if (t.swipe != null) t.swipe.setEnabled(true); return; }
-                t.url = u;
+                // error page instead of retrying the real site. So skip the URL update for
+                // data: pages, but still run the rest of the page-start cleanup below.
+                if (u == null || !u.startsWith("data:")) t.url = u;
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
                 if (u != null && !u.startsWith("http")) t.pageHost = null;   // own page / file: no "previous site" for the redirect guard
@@ -1638,6 +1638,11 @@ public class MainActivity extends Activity {
      *  refresh retries the site rather than reloading a blank error page. */
     private void doReload(Tab t) {
         if (t == null || t.wv == null) return;
+        // A refresh is a user-initiated load: open the nav window so the page's own
+        // legitimate cross-site hops (CDN, consent gate, country mirror) aren't
+        // mistaken for ad redirects and blocked (which left the page blank/stuck).
+        t.navOkUntil = System.currentTimeMillis() + 8000;
+        t.firstNav = false;
         String cur = t.wv.getUrl();
         if ((cur == null || cur.startsWith("data:") || !cur.startsWith("http")) && t.url != null && t.url.startsWith("http")) {
             t.wv.loadUrl(t.url);

@@ -1019,7 +1019,7 @@ public class MainActivity extends Activity {
                         if (t.opened && t.firstNav && (adHost || sketchy)) {
                             final Tab dead = t;
                             Diag.bump("popups_blocked");
-                            ui.post(new Runnable() { public void run() { closeTab(dead); toast("Blocked a pop-up ad"); } });
+                            ui.post(new Runnable() { public void run() { closeTab(dead); } });   // silent
                             return true;
                         }
                         long since = System.currentTimeMillis() - t.lastRealTap;
@@ -1055,9 +1055,7 @@ public class MainActivity extends Activity {
                             || sketchyJump
                             || (crossSite && !serverHop && !authHop && !recentTap && !(chain && !sketchy));
                         if (block && t.pageHost != null) {
-                            Diag.bump("redirects_blocked");
-                            final String blocked = dest;
-                            ui.post(new Runnable() { public void run() { toast("Blocked a redirect to " + blocked); } });
+                            Diag.bump("redirects_blocked");   // silent — counted in Diagnostics, no toast
                             return true;
                         }
                     } catch (Throwable ig) {}
@@ -1099,7 +1097,7 @@ public class MainActivity extends Activity {
                     final Tab dead = t;
                     Diag.bump("popups_blocked");
                     try { v.stopLoading(); } catch (Throwable ig) {}
-                    ui.post(new Runnable() { public void run() { closeTab(dead); toast("Blocked a pop-up ad"); } });
+                    ui.post(new Runnable() { public void run() { closeTab(dead); } });
                     return;
                 }
                 t.firstNav = false;
@@ -1231,8 +1229,7 @@ public class MainActivity extends Activity {
                     // address is still checked, and an ad / throwaway host closes it at once.
                     boolean onLogin = t.pageHost != null && (isAuthHost(t.pageHost.toLowerCase()) || looksLikeLogin(t.pageHost.toLowerCase(), t.url));
                     if (!recentTap && !(isUserGesture && onLogin)) {
-                        Diag.bump("popups_blocked");
-                        ui.post(new Runnable() { public void run() { toast("Blocked a pop-up"); } });
+                        Diag.bump("popups_blocked");   // silent
                         return false;
                     }
                     // Peek at the href the popup is trying to open; block if it's a known ad host or a throwaway popunder TLD.

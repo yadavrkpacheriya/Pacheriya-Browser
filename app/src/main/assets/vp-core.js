@@ -59,12 +59,10 @@
     // scrolling and trip Cloudflare Turnstile's tamper check -> "Verification
     // failed". Leave these pages exactly as the site built them.
     function hasCaptcha() { try { return !!document.querySelector(capSel); } catch (e) { return false; } }
-    // Clamp the page AND its wide top-level children to the screen width, and kill
-    // horizontal panning, so a layout wider than the phone can't show black bands
-    // or shift when you swipe left/right.
-    var clampCss = 'html,body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}' +
-      'body{width:100vw!important}' +
-      'body>*{max-width:100vw!important}';
+    // Gentle fit: cap the page to the screen width and hide horizontal overflow so
+    // a slightly-wide layout can't show a black band or pan sideways. Do NOT force
+    // child widths (that broke image loading / the player on some sites).
+    var clampCss = 'html,body{max-width:100%!important;overflow-x:hidden!important}';
     function fixViewport() {
       try {
         if (hasCaptcha()) return;   // leave captcha pages untouched
@@ -117,9 +115,12 @@
     document.addEventListener('DOMContentLoaded', activate);
     document.addEventListener('fullscreenchange', function () { if (clampOn) syncClamp(); }, true);
     window.addEventListener('resize', function () { if (clampOn) syncClamp(); });
-    // watch for a video appearing/disappearing for the life of the page (cheap)
+    // Apply a few times after load (sites rewrite the viewport meta during startup),
+    // then STOP - running forever every 1.2s was slowing pages down. resize/
+    // fullscreen events keep it correct afterwards.
     activate();
-    setInterval(function () { if (!vpScrolling()) activate(); }, 1200);
+    document.addEventListener('DOMContentLoaded', activate);
+    var fn = 0, fi = setInterval(function () { if (!vpScrolling()) { activate(); if (++fn >= 5) clearInterval(fi); } }, 1500);
   } catch (e) {}
   /* ---- anti "disable your ad blocker" wall ----
      Keep blocking the real ads, but make the detector think ads loaded, so the video still plays.

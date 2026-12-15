@@ -151,6 +151,44 @@
     document.addEventListener('DOMContentLoaded', patch);
     var pt = setInterval(patch, 1500); setTimeout(function(){ clearInterval(pt); }, 20000);
   } catch (e) {}
+  /* Text-based empty-ad-box remover. Many sites (novel/manga readers) keep a
+     reserved ad slot that stays as a big grey box even when the ad is blocked -
+     marked only by an "AD" badge or an "Advertisement / Problematic ad? /
+     disable popup ads by becoming a contributor" notice, with no useful class.
+     We find those by TEXT, climb to the box, and collapse it. A few passes then
+     stop (no permanent observer) so it can't cause a hang. */
+  try {
+    var adWords = /^(ad|ads|advertisement|advertised|sponsored|promoted)$/i;
+    var adNote = /(problematic ad\b|report (this )?ad\b|disable (pop ?up|popup) ads|become a contributor|advertis(e|ement)|your ad blocker|whitelist (us|this))/i;
+    function killAdBoxes() {
+      try {
+        var all = document.querySelectorAll('div,section,aside,ins,span,p,a');
+        for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          if (el.__vpAdChk) continue; el.__vpAdChk = 1;
+          var t = (el.textContent || '').trim();
+          if (t.length > 120) continue;                 // only short labels/notices
+          var isBadge = adWords.test(t) && t.length <= 16;
+          var isNote = adNote.test(t) && t.length <= 110;
+          if (!isBadge && !isNote) continue;
+          // climb to a reasonable container (the reserved slot), hide it
+          var box = el, hops = 0;
+          while (box && hops < 4) {
+            var r = box.getBoundingClientRect();
+            if (r.height >= 120 || (box.parentElement && box.parentElement.getBoundingClientRect().height >= 180)) break;
+            box = box.parentElement; hops++;
+          }
+          if (box && box !== document.body && box !== document.documentElement) {
+            box.style.setProperty('display', 'none', 'important');
+          } else {
+            el.style.setProperty('display', 'none', 'important');
+          }
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('DOMContentLoaded', killAdBoxes);
+    var an = 0, ai = setInterval(function () { killAdBoxes(); if (++an > 10) clearInterval(ai); }, 1500);
+  } catch (e) {}
   /* 0. speed: warm connections to the sites this page used last time, and prefetch a link when it is touched */
   try {
     if (window === window.top) {

@@ -545,14 +545,24 @@
       if (/\.(jpe?g|png|webp|gif|bmp|heic|avif)(\?|#|$)/i.test(u)) return 'image';
       return '';
     }
+    // Dedup by the file's basename (ignore ?token=... and host), so the same clip
+    // served via two tokened URLs isn't listed twice.
+    function keyOf(u) { try { var p = u.split('#')[0].split('?')[0]; var b = p.substring(p.lastIndexOf('/') + 1); return b || p; } catch (e) { return u; } }
     function add(u, label) {
-      if (!u || seen[u] || !/^https?:/.test(u)) return;
-      var k = kindOf(u); if (!k) return;
-      seen[u] = 1; found.push({ u: u, k: k, q: qual(u), label: label || '' }); render();
+      if (!u || !/^https?:/.test(u)) return;
+      var k = keyOf(u); if (seen[u] || seen['k:' + k]) return;
+      var kind = kindOf(u); if (!kind) return;
+      seen[u] = 1; seen['k:' + k] = 1;
+      found.push({ u: u, k: kind, q: qual(u), label: label || '' }); render();
     }
     function scanDom() {
       try {
         [].forEach.call(document.querySelectorAll('video,source'), function (el) {
+          // Skip hover/preview clips inside a thumbnail link on a feed page - they are
+          // tiny 360p previews, not the real downloadable video. Only offer a video
+          // element that is NOT inside an <a href> (i.e. the real player on a watch page).
+          var vid = el.tagName === 'SOURCE' ? el.parentElement : el;
+          if (vid && vid.closest && vid.closest('a[href]')) return;
           if (el.src) add(el.src);
           if (el.currentSrc) add(el.currentSrc);
         });

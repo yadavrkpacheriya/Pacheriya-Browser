@@ -2006,6 +2006,7 @@ public class MainActivity extends Activity {
      *  device VPN). Free public proxies are unreliable - a custom/own proxy is best. */
     // 15 Dec: VPN card - Proton VPN (main) and Cloudflare 1.1.1.1 WARP (backup). A browser cannot carry a VPN inside itself,
     // so the card opens the installed VPN app (or its Play Store page to install it) and shows ON while any VPN is active.
+    private boolean forgetTabs = false;   // "Exit+clear": do not save the open tabs on the way out
     private static final String VPN_MAIN = "ch.protonvpn.android", VPN_BACKUP = "com.cloudflare.onedotonedotonedotone";
 
     private boolean vpnActive() {
@@ -2034,6 +2035,69 @@ public class MainActivity extends Activity {
                 public void onClick(DialogInterface d, int w) { openVpnApp(w == 0 ? VPN_MAIN : VPN_BACKUP); }
             })
             .setNegativeButton("Close", null).show();
+    }
+
+    private static final String RES_JS = "(function(){var o=[],s={};function a(t,u){if(!u||s[u]||u.indexOf('data:')==0)return;s[u]=1;o.push([t,u]);}"
+        + "document.querySelectorAll('video,audio,source').forEach(function(e){a(e.tagName.toLowerCase()=='audio'?'audio':'video',e.currentSrc||e.src)});"
+        + "document.querySelectorAll('img').forEach(function(e){a('image',e.currentSrc||e.src)});"
+        + "document.querySelectorAll('a[href]').forEach(function(e){if(/\\.(mp4|m3u8|mkv|webm|mp3|m4a|pdf|zip|apk|jpg|jpeg|png|gif)(\\?|$)/i.test(e.href))a('file',e.href)});"
+        + "document.querySelectorAll('iframe').forEach(function(e){a('frame',e.src)});"
+        + "document.querySelectorAll('script[src]').forEach(function(e){a('script',e.src)});"
+        + "document.querySelectorAll('link[rel=stylesheet]').forEach(function(e){a('style',e.href)});"
+        + "try{performance.getEntriesByType('resource').forEach(function(r){if(/\\.(m3u8|mp4|mp3|m4a|webm)(\\?|$)/i.test(r.name))a('stream',r.name)});}catch(e){}"
+        + "return JSON.stringify(o.slice(0,300));})()";
+
+    private static final String HIDE_JS = "(function(){function h(e){e.preventDefault();e.stopPropagation();var t=e.target;"
+        + "if(t&&t!==document.body&&t!==document.documentElement){t.style.setProperty('display','none','important');}"
+        + "document.removeEventListener('click',h,true);}document.addEventListener('click',h,true);})()";
+
+    private void showResources(String v) {
+        try {
+            String js = v;
+            if (js.startsWith("\"")) js = new org.json.JSONTokener(js).nextValue().toString();
+            final JSONArray arr = new JSONArray(js);
+            if (arr.length() == 0) { toast("No resources found on this page"); return; }
+            String[] rows = new String[arr.length()];
+            for (int i = 0; i < arr.length(); i++) {
+                JSONArray r = arr.getJSONArray(i);
+                String u = r.getString(1);
+                rows[i] = r.getString(0).toUpperCase() + "  " + (u.length() > 70 ? "…" + u.substring(u.length() - 70) : u);
+            }
+            new AlertDialog.Builder(this).setTitle(arr.length() + " resources on this page")
+                .setItems(rows, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        final String u = arr.optJSONArray(w).optString(1);
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Resource")
+                            .setItems(new String[]{"Open in new tab", "Download", "Copy address"}, new DialogInterface.OnClickListener() {
+                                public void onClick(DialogInterface d2, int k) {
+                                    if (k == 0) newTab(u); else if (k == 1) startDownload(u); else copy(u);
+                                }
+                            }).show();
+                    }
+                }).setNegativeButton("Close", null).show();
+        } catch (Exception e) { toast("Couldn't read this page's resources"); }
+    }
+
+    private void importCookies() {
+        if (cur == null || !cur.url.startsWith("http")) { toast("Open a website first"); return; }
+        final EditText in = new EditText(this);
+        in.setHint("name=value; name2=value2");
+        int pad = dp(18); in.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this).setTitle("Import cookies for this site")
+            .setView(in)
+            .setPositiveButton("Import", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    CookieManager cm = CookieManager.getInstance();
+                    int n = 0;
+                    for (String part : in.getText().toString().split(";")) {
+                        String c = part.trim();
+                        if (c.contains("=")) { cm.setCookie(cur.url, c); n++; }
+                    }
+                    cm.flush();
+                    toast(n + " cookie(s) imported - reloading");
+                    cur.wv.reload();
+                }
+            }).setNegativeButton("Cancel", null).show();
     }
 
     private void pickProxy() {
@@ -3368,6 +3432,11 @@ public class MainActivity extends Activity {
             {"\uD83C\uDF10", "Translate", 11}, {"\uD83D\uDDA5", desktop ? "Desktop\u2713" : "Desktop", 30}, {"\u2795", "To Home", 31}, {"\uD83D\uDD10", "Chrome", 34},
             {"\uD83D\uDCF9", ieOn ? "IE\u2713" : "IE mode", 33}
         });
+        gridHead(box, "Page tools");
+        gridGroup(pop, box, new Object[][]{
+            {"\uD83D\uDC6F", "Clone tab", 40}, {"\uD83D\uDDC2", "Resources", 41}, {"\uD83D\uDE48", "Hide item", 42}, {"\uD83D\uDCF2", "Open in app", 43},
+            {"\uD83C\uDF6A", "Cookies", 44}, {"\uD83D\uDEAA", "Exit+clear", 45}
+        });
         gridHead(box, "Library");
         gridGroup(pop, box, new Object[][]{
             {"\uD83D\uDCD1", "Bookmarks", 7}, {"\uD83D\uDD53", "History", 8}, {"\u2B07", "Downloads", 12}
@@ -3571,6 +3640,34 @@ public class MainActivity extends Activity {
                 }
                 break;
             }
+            case 40:   // 15 Dec: clone this tab (same page in a new tab)
+                if (cur != null) { newTab(cur.url); toast("Tab cloned"); }
+                break;
+            case 41:   // page resources / grabber: every image, video, audio, stream, script, style and frame on the page
+                if (cur != null) cur.wv.evaluateJavascript(RES_JS, new android.webkit.ValueCallback<String>() {
+                    public void onReceiveValue(String v) { showResources(v); } });
+                break;
+            case 42:   // hide element: the next tap hides what was tapped (until the page reloads)
+                if (cur != null) { cur.wv.evaluateJavascript(HIDE_JS, null); toast("Tap the item to hide it (reload brings it back)"); }
+                break;
+            case 43: { // open this link in its own app (YouTube, Instagram, Amazon...) when one is installed
+                if (cur == null) break;
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(cur.url));
+                    i.addCategory(Intent.CATEGORY_BROWSABLE);
+                    i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | (android.os.Build.VERSION.SDK_INT >= 30 ? Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER : 0));
+                    startActivity(i);
+                } catch (Throwable e) { toast("No app installed for this site"); }
+                break;
+            }
+            case 44:   // import cookies for this site: paste "name=value; name2=value2"
+                importCookies();
+                break;
+            case 45:   // exit and forget the open tabs (normal Exit keeps them for next time)
+                forgetTabs = true;
+                sp.edit().putString("tabs", "[]").apply();
+                finishAndRemoveTask();
+                break;
             case 34: { // Open this page in Chrome (real browser) for passkeys / Google / logins the WebView can't do
                 if (cur != null && cur.url != null && cur.url.startsWith("http")) {
                     if (!openInCustomTab(cur.url)) toast("Install Google Chrome to use this");
@@ -3731,7 +3828,7 @@ public class MainActivity extends Activity {
         try { if (sensors != null) sensors.unregisterListener(luxListener); } catch (Exception e) { /* ignore */ }
         CookieManager.getInstance().flush();
         JSONArray saved = new JSONArray();
-        for (Tab t : tabs) if (!t.incognito && t.url != null && t.url.startsWith("http") && saved.length() < 8) saved.put(t.url);
+        if (!forgetTabs) for (Tab t : tabs) if (!t.incognito && t.url != null && t.url.startsWith("http") && saved.length() < 8) saved.put(t.url);
         sp.edit().putString("tabs", saved.toString()).apply();
         /* the page is deliberately NOT paused, so audio keeps playing in the background */
         setBg(true);

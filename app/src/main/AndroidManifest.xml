@@ -56,8 +56,17 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="http"/>
-                <data android:scheme="https"/>
+                <data android:scheme="http" android:host="*"/>
+                <data android:scheme="https" android:host="*"/>
+            </intent-filter>
+            <!-- Catch link-opens from other apps that send VIEW without the BROWSABLE
+                 category (e.g. YouTube/Instagram external links) so we still appear in
+                 their "Open with" chooser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="http" android:host="*"/>
+                <data android:scheme="https" android:host="*"/>
             </intent-filter>
             <!-- Required for Android 13+ to list this app as a default-browser choice -->
             <intent-filter>

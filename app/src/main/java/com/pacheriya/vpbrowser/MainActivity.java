@@ -1781,7 +1781,8 @@ public class MainActivity extends Activity {
             {adHere ? "🚫" : "▶", adHere ? "Ads: off*" : "Allow ads", 15, adHere ? 0 : -1},
             {"🧪", "Clean", 16, (cur != null && cur.clean) ? 1 : 0},
             {"🌐", "Proxy", 17, sp.getString("proxy", "").isEmpty() ? 0 : 1},
-            {"⤵", "Pull-refresh", 18, pullRef ? 1 : 0}
+            {"⤵", "Pull-refresh", 18, pullRef ? 1 : 0},
+            {"🛰", "VPN", 19, vpnActive() ? 1 : 0}
         };
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
@@ -1899,6 +1900,9 @@ public class MainActivity extends Activity {
                         case 17:
                             pickProxy();
                             return;
+                        case 19:
+                            pickVpn();
+                            return;
                         case 18:
                             pullRef = !pullRef; sp.edit().putBoolean("pullref", pullRef).apply();
                             toast(pullRef ? "Pull-to-refresh ON" : "Pull-to-refresh off — scroll up freely");
@@ -2000,6 +2004,38 @@ public class MainActivity extends Activity {
     /** Proxy / unblock. Routes the browser's traffic through an HTTP proxy so the ISP
      *  can't see or throttle the destination and blocked sites load. Per-browser (no
      *  device VPN). Free public proxies are unreliable - a custom/own proxy is best. */
+    // 15 Dec: VPN card - Proton VPN (main) and Cloudflare 1.1.1.1 WARP (backup). A browser cannot carry a VPN inside itself,
+    // so the card opens the installed VPN app (or its Play Store page to install it) and shows ON while any VPN is active.
+    private static final String VPN_MAIN = "ch.protonvpn.android", VPN_BACKUP = "com.cloudflare.onedotonedotonedotone";
+
+    private boolean vpnActive() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.Network n = cm.getActiveNetwork();
+            android.net.NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+            return nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN);
+        } catch (Throwable e) { return false; }
+    }
+
+    private void openVpnApp(String pkg) {
+        try {
+            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) { startActivity(i); return; }
+        } catch (Throwable e) { /* not installed: fall through to the Play Store */ }
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg))); }
+        catch (Throwable e) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg))); }
+    }
+
+    private void pickVpn() {
+        String[] items = {"Proton VPN - main (free, no-logs)", "Cloudflare 1.1.1.1 WARP - backup (free)"};
+        new AlertDialog.Builder(this)
+            .setTitle(vpnActive() ? "VPN is ON for the whole phone" : "VPN is off - pick one to open")
+            .setItems(items, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { openVpnApp(w == 0 ? VPN_MAIN : VPN_BACKUP); }
+            })
+            .setNegativeButton("Close", null).show();
+    }
+
     private void pickProxy() {
         final String[] opts = {
             "Off (direct connection)",

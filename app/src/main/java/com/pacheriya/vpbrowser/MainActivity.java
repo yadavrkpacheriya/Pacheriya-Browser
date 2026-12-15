@@ -389,6 +389,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         checkWebView();                        // warn once if Android System WebView is outdated (breaks captcha/modern sites)
         { String pxy = sp.getString("proxy", ""); if (!pxy.isEmpty()) applyProxy(pxy); }   // restore the user's proxy choice
+        if (sp.getBoolean("tunnel_on", false) && android.net.VpnService.prepare(this) == null && !WarpTunnel.isUp(this)) startTunnel(true);
         if (orientLock != 0) applyOrient();   // keep the user's rotation lock from last time
         // Keep the keyboard closed unless the user actually taps the address box (stops it popping on tab change / dialog close).
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -1383,6 +1384,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_TUNNEL) {
+            if (res == RESULT_OK) startTunnel(true); else toast("Secure tunnel needs Android's connection permission");
+            return;
+        }
         if (req == 9001) { lockPrompting = false; if (res == RESULT_OK) { unlocked = true; showLockCover(false); } else finish(); return; }
         if (req == 77 && fileCb != null) {
             Uri[] out = null;
@@ -1782,7 +1787,8 @@ public class MainActivity extends Activity {
             {"🧪", "Clean", 16, (cur != null && cur.clean) ? 1 : 0},
             {"🌐", "Proxy", 17, sp.getString("proxy", "").isEmpty() ? 0 : 1},
             {"⤵", "Pull-refresh", 18, pullRef ? 1 : 0},
-            {"🛰", "VPN", 19, vpnActive() ? 1 : 0}
+            {"🛰", "VPN", 19, vpnActive() ? 1 : 0},
+            {"🔒", "Tunnel", 20, WarpTunnel.isUp(this) ? 1 : 0}
         };
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
@@ -1903,6 +1909,9 @@ public class MainActivity extends Activity {
                         case 19:
                             pickVpn();
                             return;
+                        case 20:
+                            toggleTunnel(!WarpTunnel.isUp(MainActivity.this));
+                            return;
                         case 18:
                             pullRef = !pullRef; sp.edit().putBoolean("pullref", pullRef).apply();
                             toast(pullRef ? "Pull-to-refresh ON" : "Pull-to-refresh off — scroll up freely");
@@ -2006,6 +2015,32 @@ public class MainActivity extends Activity {
      *  device VPN). Free public proxies are unreliable - a custom/own proxy is best. */
     // 15 Dec: VPN card - Proton VPN (main) and Cloudflare 1.1.1.1 WARP (backup). A browser cannot carry a VPN inside itself,
     // so the card opens the installed VPN app (or its Play Store page to install it) and shows ON while any VPN is active.
+    // 15 Dec: built-in Secure tunnel (Cloudflare WARP over WireGuard) - only this browser's traffic, no other app needed
+    private static final int REQ_TUNNEL = 7311;
+
+    private void toggleTunnel(boolean on) {
+        if (!on) { startTunnel(false); return; }
+        Intent ask = android.net.VpnService.prepare(this);
+        if (ask != null) { toast("Allow the connection once - the tunnel is inside this browser"); startActivityForResult(ask, REQ_TUNNEL); }
+        else startTunnel(true);
+    }
+
+    private void startTunnel(final boolean on) {
+        toast(on ? "Connecting secure tunnel…" : "Turning tunnel off…");
+        new Thread(new Runnable() { public void run() {
+            String msg;
+            try {
+                msg = WarpTunnel.set(MainActivity.this, sp, on);
+                sp.edit().putBoolean("tunnel_on", on).apply();
+            } catch (Throwable e) {
+                if (on) WarpTunnel.reset(sp);            // a bad saved device: sign up afresh next time
+                msg = "Tunnel could not " + (on ? "start" : "stop") + ": " + e.getMessage() + (on ? " - try again" : "");
+            }
+            final String m = msg;
+            ui.post(new Runnable() { public void run() { toast(m); if (on && cur != null) cur.wv.reload(); } });
+        } }).start();
+    }
+
     private boolean forgetTabs = false;   // "Exit+clear": do not save the open tabs on the way out
     private static final String VPN_MAIN = "ch.protonvpn.android", VPN_BACKUP = "com.cloudflare.onedotonedotonedotone";
 

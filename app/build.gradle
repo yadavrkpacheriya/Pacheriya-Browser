@@ -24,7 +24,7 @@ android {
         // debug build type exists so instrumented UI tests can install and run on the CI emulator
         debug { minifyEnabled false; signingConfig signingConfigs.rel }
     }
-    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17; coreLibraryDesugaringEnabled true }
     lint { checkReleaseBuilds false; abortOnError false }
 }
 configurations.all {
@@ -36,6 +36,8 @@ configurations.all {
 }
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.wireguard.android:tunnel:1.0.20230706'   // 15 Dec: built-in Secure tunnel (Cloudflare WARP)
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
     implementation 'androidx.browser:browser:1.7.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'

@@ -102,12 +102,17 @@
     // captcha. The clamp activates only once a real <video> appears.
     var clampOn = false;
     function activate() {
-      if (!vpHasVideo()) {          // no video yet: make sure we've left the page untouched
+      // The viewport meta fix (width=device-width) is safe everywhere and is what
+      // stops the black band on the side when a page lays out wider than the screen,
+      // so apply it on every (non-captcha/non-desktop) page. The heavier overflow
+      // clamp only kicks in when there's a real video.
+      fixViewport();
+      if (!vpHasVideo()) {
         if (clampOn) { var s = document.getElementById('__vpClamp'); if (s) s.parentNode.removeChild(s); clampOn = false; }
         return;
       }
       clampOn = true;
-      fixViewport(); addClamp(); syncClamp();
+      addClamp(); syncClamp();
     }
     document.addEventListener('DOMContentLoaded', activate);
     document.addEventListener('fullscreenchange', function () { if (clampOn) syncClamp(); }, true);

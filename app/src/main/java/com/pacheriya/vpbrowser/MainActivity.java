@@ -2900,7 +2900,8 @@ public class MainActivity extends Activity {
             t.covered.addAll(variantUrls);
             for (Entry x : t.entries) if (x != e && t.covered.contains(x.url)) x.hidden = true;
         } else if (t.covered.contains(e.url)) e.hidden = true;
-        if (!t.autoShown && visibleOpts(t) > 0) { t.autoShown = true; t.panelOpen = true; }
+        // Do NOT auto-open the panel - it took screen space without the user tapping.
+        // The toolbar download icon shows the count; the panel opens only on tap.
         if (t == cur) rebuildPanel();
     }
 

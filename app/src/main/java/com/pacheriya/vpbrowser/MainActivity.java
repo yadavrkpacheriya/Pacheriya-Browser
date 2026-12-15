@@ -1744,30 +1744,81 @@ public class MainActivity extends Activity {
             }).setNegativeButton("Cancel", null).show();
     }
 
+    // Settings as a compact CARD GRID (icon + short name + ON/off dot), matching the
+    // main menu. Each card's state: 1=on (green), 0=off (grey), -1=action (amber ›).
     private void showSettings() {
-        final String[] items = {
-            "Dark mode for sites: " + (dark ? "ON" : "off"),
-            "Block ads: " + (adblock ? "ON" : "off"),
-            "Always use secure https: " + (httpsUp ? "ON" : "off"),
-            "Video Plus scripts: " + (scripts ? "ON" : "off"),
-            "Browser identity: " + UA_NAMES[uaMode],
-            "Text size: " + textZoom + "%",
-            "Search engine: " + engine,
-            "🔒 App lock (fingerprint): " + (sp.getBoolean("applock", false) ? "ON" : "off"),
-            "🛡 Safe browsing (block scam sites): " + (sp.getBoolean("safebrowse", true) ? "ON" : "off"),
-            "🔑 Save passwords: " + (sp.getBoolean("pwsave", true) ? "ON" : "off"),
-            "Saved passwords & breach check",
-            "⭐ Set as default browser",
-            "▶ Autoplay videos: " + (sp.getBoolean("autoplay", false) ? "ON" : "off (wait for tap)"),
-            "Check for update",
-            "Clear browsing data",
-            (curHostAllowsAds() ? "🚫 Block ads on this site again" : "▶ Allow ads on this site (for sites that demand it)"),
-            "🧪 Clean mode (this tab): " + (cur != null && cur.clean ? "ON" : "off"),
-            "🌐 Proxy / unblock sites: " + (sp.getString("proxy", "").isEmpty() ? "off" : "ON")
+        boolean applock = sp.getBoolean("applock", false), safeb = sp.getBoolean("safebrowse", true);
+        boolean pwsave = sp.getBoolean("pwsave", true), autopl = sp.getBoolean("autoplay", false);
+        boolean adHere = curHostAllowsAds();
+        // {icon, short name, which-index, state}
+        final Object[][] cards = {
+            {"🌓", "Dark", 0, dark ? 1 : 0},
+            {"🚫", "Block ads", 1, adblock ? 1 : 0},
+            {"🔒", "HTTPS", 2, httpsUp ? 1 : 0},
+            {"✨", "VP scripts", 3, scripts ? 1 : 0},
+            {"🎭", "Identity", 4, -1},
+            {"🔤", "Text " + textZoom + "%", 5, -1},
+            {"🔎", "Search", 6, -1},
+            {"🔐", "App lock", 7, applock ? 1 : 0},
+            {"🛡", "Safe web", 8, safeb ? 1 : 0},
+            {"🔑", "Save pw", 9, pwsave ? 1 : 0},
+            {"🗝", "Passwords", 10, -1},
+            {"⭐", "Default", 11, -1},
+            {"▶", "Autoplay", 12, autopl ? 1 : 0},
+            {"⬇", "Update", 13, -1},
+            {"🧹", "Clear data", 14, -1},
+            {adHere ? "🚫" : "▶", adHere ? "Ads: off*" : "Allow ads", 15, adHere ? 0 : -1},
+            {"🧪", "Clean", 16, (cur != null && cur.clean) ? 1 : 0},
+            {"🌐", "Proxy", 17, sp.getString("proxy", "").isEmpty() ? 0 : 1}
         };
-        new AlertDialog.Builder(this).setTitle("Settings")
-            .setItems(items, new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int which) {
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8), dp(4), dp(8), dp(10));
+        final android.app.Dialog dlg = new android.app.Dialog(this);
+        final int cols = 4;
+        LinearLayout row = null;
+        for (int i = 0; i < cards.length; i++) {
+            if (i % cols == 0) { row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+                box.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); }
+            final int which = (Integer) cards[i][2];
+            row.addView(settingCard(dlg, (String) cards[i][0], (String) cards[i][1], (Integer) cards[i][3], new Runnable() {
+                public void run() { settingsAction(which); } }));
+        }
+        if (row != null) { int rem = (cols - (cards.length % cols)) % cols; for (int k = 0; k < rem; k++) { View s2 = new View(this); row.addView(s2, new LinearLayout.LayoutParams(0, 1, 1f)); } }
+        sv.addView(box);
+        LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setBackgroundColor(0xFF15151C);
+        TextView title = new TextView(this); title.setText("Settings"); title.setTextColor(Color.WHITE); title.setTextSize(19);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); title.setPadding(dp(18), dp(16), dp(18), dp(8));
+        wrap.addView(title); wrap.addView(sv);
+        dlg.setContentView(wrap);
+        if (dlg.getWindow() != null) dlg.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.94f), ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlg.show();
+    }
+
+    /** One settings card: icon, short name, and a state dot (green on / grey off / amber action). */
+    private View settingCard(final android.app.Dialog dlg, String icon, String label, int state, final Runnable act) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(2), dp(10), dp(2), dp(8));
+        GradientDrawable bg = new GradientDrawable(); bg.setColor(0x14FFFFFF); bg.setCornerRadius(dp(12)); c.setBackground(bg);
+        android.util.TypedValue tv = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
+        c.setForeground(getResources().getDrawable(tv.resourceId, getTheme()));
+        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(19); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFE2B33C);
+        TextView tx = new TextView(this); tx.setText(label); tx.setTextColor(0xFFD2D2DE); tx.setTextSize(10f); tx.setGravity(Gravity.CENTER);
+        tx.setSingleLine(true); tx.setPadding(0, dp(3), 0, dp(2));
+        TextView st = new TextView(this); st.setTextSize(9f); st.setGravity(Gravity.CENTER);
+        if (state == 1) { st.setText("● ON"); st.setTextColor(0xFF4ADE80); }
+        else if (state == 0) { st.setText("○ off"); st.setTextColor(0xFF777784); }
+        else { st.setText("›"); st.setTextColor(0xFFE2B33C); st.setTextSize(13f); }
+        c.addView(ic); c.addView(tx); c.addView(st);
+        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { dlg.dismiss(); act.run(); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3)); c.setLayoutParams(lp);
+        return c;
+    }
+
+    private void settingsAction(int which) {
                     switch (which) {
                         case 0:
                             dark = !dark;
@@ -1837,9 +1888,7 @@ public class MainActivity extends Activity {
                             pickProxy();
                             return;
                     }
-                    showSettings();
-                }
-            }).setPositiveButton("Close", null).show();
+                    showSettings();   // reopen so the user sees the toggled state and can keep adjusting
     }
 
     private void pickZoom() {

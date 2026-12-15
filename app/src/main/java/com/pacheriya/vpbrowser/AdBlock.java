@@ -50,12 +50,36 @@ final class AdBlock {
     /** Throwaway popunder/redirect domains: cheap TLDs commonly used for one-off ad hops. Not a block of the TLD for
      *  normal navigation — only used by the pop-up / cross-site-redirect guards as an extra signal. */
     private static final String[] SKETCHY_TLD = { ".cfd", ".sbs", ".click", ".top", ".lol", ".cyou", ".rest", ".quest", ".bond", ".icu", ".monster", ".makeup", ".skin", ".hair", ".boats", ".autos", ".mom", ".beauty", ".fun", ".buzz" };
+    // A small set of TLDs that cover almost all legitimate sites. A cross-site
+    // redirect to a host whose TLD is NOT here is almost always a pop-under ad
+    // domain (e.g. kx.bawkeatresy.qpon). Used only to judge cross-site jumps.
+    private static final java.util.HashSet<String> REAL_TLD = new java.util.HashSet<String>(java.util.Arrays.asList(
+        "com","org","net","edu","gov","mil","int","io","co","ai","app","dev","me","tv","cc","info","biz","pro","name",
+        "in","us","uk","ca","au","de","fr","es","it","nl","ru","cn","jp","kr","br","mx","za","se","no","fi","dk","pl",
+        "ch","at","be","ie","nz","sg","hk","tw","ae","sa","id","my","th","vn","ph","pk","bd","lk","np","ir","tr","ua",
+        "gr","pt","cz","ro","hu","il","eg","ng","ke","ar","cl","pe","edu.in","gov.in","ac.in","co.in","co.uk","org.uk",
+        "online","site","store","shop","blog","news","xyz","tech","world","live","life","media","agency","studio","page","wiki","cloud","email","gg","to","sh","fm","so","is"
+    ));
+    /** True when a host's TLD is not a recognised real one — a strong pop-under signal. */
+    static boolean weirdTld(String url) {
+        try {
+            String host = Uri.parse(url).getHost();
+            if (host == null) return false;
+            String h = host.toLowerCase(Locale.ROOT);
+            if (h.matches("^[0-9.]+$")) return false;           // raw IP: handled elsewhere
+            int dot = h.lastIndexOf('.');
+            if (dot < 0) return false;
+            String tld = h.substring(dot + 1);
+            return !REAL_TLD.contains(tld);
+        } catch (Exception e) { return false; }
+    }
     static boolean sketchyHost(String url) {
         try {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT);
             for (String t : SKETCHY_TLD) if (h.endsWith(t)) return true;
+            if (weirdTld(url)) return true;                     // unknown TLD = treat as sketchy
         } catch (Exception e) { /* ignore */ }
         return false;
     }

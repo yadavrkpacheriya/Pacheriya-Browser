@@ -1041,7 +1041,19 @@ public class MainActivity extends Activity {
                         authHop = authHop || looksLikeLogin(dest, full);
                         if (recentTap) t.navOkUntil = System.currentTimeMillis() + 8000;
                         // A throwaway-TLD host only counts against a jump to ANOTHER site: browsing inside a .top/.fun site is normal.
-                        boolean block = (adHost && (AdBlock.builtInBlockedHost(full) || !recentTap)) || (crossSite && !serverHop && (sketchy || !authHop) && !recentTap && !(chain && !sketchy));
+                        // A cross-site jump to a sketchy/ad host is blocked even right after a tap -
+                        // pop-under ads hijack your tap to open a junk domain (e.g. *.qpon), which a
+                        // legit site never does. Tap only excuses jumps to NORMAL hosts.
+                        // ad host: always block cross-site. weird/sketchy TLD: block even during the
+                        // tap chain (pop-unders ride your tap), unless YOU explicitly navigated there
+                        // via the address bar / an opened URL (navOkUntil) - a legit tap goes to a
+                        // normal domain, never a fake-TLD ad host like *.qpon.
+                        boolean explicitNav = System.currentTimeMillis() < t.navOkUntil;
+                        boolean sketchyJump = crossSite && !serverHop && !authHop
+                            && (adHost || (sketchy && !explicitNav));
+                        boolean block = (adHost && (AdBlock.builtInBlockedHost(full) || !recentTap))
+                            || sketchyJump
+                            || (crossSite && !serverHop && !authHop && !recentTap && !(chain && !sketchy));
                         if (block && t.pageHost != null) {
                             Diag.bump("redirects_blocked");
                             final String blocked = dest;

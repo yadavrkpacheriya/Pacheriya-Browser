@@ -278,6 +278,7 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
     private boolean dark = false, httpsUp = true, saver = false;
+    private boolean pullRef = false;   // pull-to-refresh: OFF by default (it hijacked scroll-up); use the reload button
     private int textZoom = 100;
     private String engine = "google";
     private ValueCallback<Uri[]> fileCb;
@@ -322,6 +323,7 @@ public class MainActivity extends Activity {
         dark = sp.getBoolean("dark", false);
         saver = sp.getBoolean("saver", false);
         httpsUp = sp.getBoolean("https", true);
+        pullRef = sp.getBoolean("pullref", false);
         textZoom = sp.getInt("zoom", 100);
         engine = sp.getString("engine", "google");
 
@@ -909,7 +911,7 @@ public class MainActivity extends Activity {
         w.setOnScrollChangeListener(new View.OnScrollChangeListener() {
             public void onScrollChange(View v, int x, int y, int ox, int oy) {
                 if (barsHidden && oy - y > dp(14)) showChrome();
-                if (t.swipe != null) t.swipe.setEnabled(y == 0 && !t.swipeOff);
+                if (t.swipe != null) t.swipe.setEnabled(pullRef && y == 0 && !t.swipeOff);
             }
         });
         if (t.incognito && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -1778,7 +1780,8 @@ public class MainActivity extends Activity {
             {"🧹", "Clear data", 14, -1},
             {adHere ? "🚫" : "▶", adHere ? "Ads: off*" : "Allow ads", 15, adHere ? 0 : -1},
             {"🧪", "Clean", 16, (cur != null && cur.clean) ? 1 : 0},
-            {"🌐", "Proxy", 17, sp.getString("proxy", "").isEmpty() ? 0 : 1}
+            {"🌐", "Proxy", 17, sp.getString("proxy", "").isEmpty() ? 0 : 1},
+            {"⤵", "Pull-refresh", 18, pullRef ? 1 : 0}
         };
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
@@ -1896,6 +1899,10 @@ public class MainActivity extends Activity {
                         case 17:
                             pickProxy();
                             return;
+                        case 18:
+                            pullRef = !pullRef; sp.edit().putBoolean("pullref", pullRef).apply();
+                            toast(pullRef ? "Pull-to-refresh ON" : "Pull-to-refresh off — scroll up freely");
+                            break;
                     }
                     showSettings();   // reopen so the user sees the toggled state and can keep adjusting
     }

@@ -59,8 +59,12 @@
     // scrolling and trip Cloudflare Turnstile's tamper check -> "Verification
     // failed". Leave these pages exactly as the site built them.
     function hasCaptcha() { try { return !!document.querySelector(capSel); } catch (e) { return false; } }
-    var clampCss = 'html{max-width:100vw!important;overflow-x:hidden!important}' +
-      'body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}';
+    // Clamp the page AND its wide top-level children to the screen width, and kill
+    // horizontal panning, so a layout wider than the phone can't show black bands
+    // or shift when you swipe left/right.
+    var clampCss = 'html,body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important}' +
+      'body{width:100vw!important}' +
+      'body>*{max-width:100vw!important}';
     function fixViewport() {
       try {
         if (hasCaptcha()) return;   // leave captcha pages untouched
@@ -102,15 +106,11 @@
     // captcha. The clamp activates only once a real <video> appears.
     var clampOn = false;
     function activate() {
-      // The viewport meta fix (width=device-width) is safe everywhere and is what
-      // stops the black band on the side when a page lays out wider than the screen,
-      // so apply it on every (non-captcha/non-desktop) page. The heavier overflow
-      // clamp only kicks in when there's a real video.
+      // Fit to screen width on every (non-captcha/non-desktop) page: the viewport
+      // meta AND the overflow clamp. Both are needed to stop the black side band
+      // and left/right pan on a page laid out wider than the phone. These are safe
+      // (only width + overflow-x), so they no longer wait for a video.
       fixViewport();
-      if (!vpHasVideo()) {
-        if (clampOn) { var s = document.getElementById('__vpClamp'); if (s) s.parentNode.removeChild(s); clampOn = false; }
-        return;
-      }
       clampOn = true;
       addClamp(); syncClamp();
     }

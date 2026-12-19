@@ -106,6 +106,7 @@ final class AdBlock {
     static synchronized void init(final android.content.Context c) {
         if (loading) return;
         loading = true;
+        loadLearned(c);   // load what the blocker has learned on past visits
         new Thread(new Runnable() { public void run() {
             java.io.File f = new java.io.File(c.getFilesDir(), "adhosts.txt");
             try { if (f.exists()) extra = read(new java.io.FileInputStream(f)); } catch (Throwable e) { /* keep built-in list */ }
@@ -190,13 +191,74 @@ final class AdBlock {
             || h.contains("jwp") || h.contains("vimeo") || h.contains("brightcove") || h.contains("imasdk") || h.contains("player");
     }
 
+    // ---- Self-learning layer ----
+    // Every domain we catch doing ad/redirect/pop-under behaviour is remembered and
+    // persisted, so on its next appearance (on ANY site) it's blocked on first sight,
+    // before it can act. This is how the blocker "learns" new ad patterns per site.
+    private static final java.util.Set<String> learned = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    private static java.io.File learnFile;
+    private static long lastSave;
+
+    static void loadLearned(android.content.Context c) {
+        try {
+            learnFile = new java.io.File(c.getFilesDir(), "adlearned.txt");
+            if (learnFile.exists()) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(learnFile), "UTF-8"));
+                String l; int n = 0;
+                while ((l = br.readLine()) != null && n < 20000) { l = l.trim(); if (!l.isEmpty()) { learned.add(l); n++; } }
+                br.close();
+            }
+        } catch (Throwable e) { /* start empty */ }
+    }
+
+    /** Remember a bad domain (registrable part) so it's blocked everywhere next time. */
+    static void learn(String url) {
+        try {
+            String host = Uri.parse(url).getHost();
+            if (host == null) return;
+            String reg = registrable(host.toLowerCase(Locale.ROOT));
+            if (reg == null || reg.length() < 4) return;
+            if (learned.add(reg)) saveLearned();
+        } catch (Throwable e) { /* ignore */ }
+    }
+
+    private static synchronized void saveLearned() {
+        if (learnFile == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSave < 4000) return;   // coalesce bursts
+        lastSave = now;
+        try {
+            StringBuilder sb = new StringBuilder();
+            synchronized (learned) { for (String h : learned) sb.append(h).append('\n'); }
+            java.io.FileOutputStream os = new java.io.FileOutputStream(learnFile);
+            os.write(sb.toString().getBytes("UTF-8")); os.close();
+        } catch (Throwable e) { /* best effort */ }
+    }
+
+    /** host or any parent domain is in the learned set. */
+    private static boolean learnedHost(String h) {
+        String hh = h;
+        while (hh.indexOf('.') >= 0) {
+            if (learned.contains(hh)) return true;
+            int d = hh.indexOf('.'); hh = hh.substring(d + 1);
+        }
+        return false;
+    }
+
+    /** Registrable domain: last two labels (good enough to pin an ad network across subdomains). */
+    private static String registrable(String h) {
+        String[] p = h.split("\\.");
+        if (p.length < 2) return h;
+        return p[p.length - 2] + "." + p[p.length - 1];
+    }
+
     /** Is this address on a known ad / pop-up server? Looks at the host only (for whole pages, pop-ups and redirects). */
     static boolean blockedHost(String url) {
         try {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT);
-            return builtInHost(h) || extraHost(h);
+            return builtInHost(h) || extraHost(h) || learnedHost(h);
         } catch (Exception e) { return false; }
     }
 
@@ -215,7 +277,7 @@ final class AdBlock {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT), low = url.toLowerCase(Locale.ROOT);
-            if (builtInHost(h)) return true;
+            if (builtInHost(h) || learnedHost(h)) return true;   // learned ad domains blocked on sight
             for (String p : PATHS) if (low.contains(p)) return true;
             if (mediaLike(h, low)) return false;
             if (pageUrl != null) { String ph = Uri.parse(pageUrl).getHost(); if (ph != null && reg(ph).equals(reg(h))) return false; }

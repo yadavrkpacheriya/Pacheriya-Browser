@@ -1065,6 +1065,7 @@ public class MainActivity extends Activity {
                             || (crossSite && !serverHop && !authHop && !recentTap && !(chain && !sketchy));
                         if (block && t.pageHost != null) {
                             Diag.bump("redirects_blocked");   // silent — counted in Diagnostics, no toast
+                            AdBlock.learn(full);              // LEARN this ad/redirect domain -> blocked on sight next time
                             return true;
                         }
                     } catch (Throwable ig) {}
@@ -1105,6 +1106,7 @@ public class MainActivity extends Activity {
                 if (ab(t) && t.opened && t.firstNav && u != null && u.startsWith("http") && (AdBlock.blockedHost(u) || AdBlock.sketchyHost(u))) {
                     final Tab dead = t;
                     Diag.bump("popups_blocked");
+                    AdBlock.learn(u);   // learn this popunder domain
                     try { v.stopLoading(); } catch (Throwable ig) {}
                     ui.post(new Runnable() { public void run() { closeTab(dead); } });
                     return;
@@ -1244,7 +1246,7 @@ public class MainActivity extends Activity {
                     // Peek at the href the popup is trying to open; block if it's a known ad host or a throwaway popunder TLD.
                     String href = null;
                     try { android.os.Message m2 = v.getHandler().obtainMessage(); v.requestFocusNodeHref(m2); Object u = m2.getData().get("url"); if (u != null) href = u.toString(); } catch (Throwable ig) {}
-                    if (href != null && (AdBlock.blockedHost(href) || AdBlock.sketchyHost(href))) { Diag.bump("popups_blocked"); return false; }
+                    if (href != null && (AdBlock.blockedHost(href) || AdBlock.sketchyHost(href))) { Diag.bump("popups_blocked"); AdBlock.learn(href); return false; }
                 }
                 Tab nt = newTab(null, t.incognito);
                 nt.opened = true;

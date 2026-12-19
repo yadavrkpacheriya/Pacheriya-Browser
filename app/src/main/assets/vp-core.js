@@ -62,7 +62,11 @@
     // Gentle fit: cap the page to the screen width and hide horizontal overflow so
     // a slightly-wide layout can't show a black band or pan sideways. Do NOT force
     // child widths (that broke image loading / the player on some sites).
-    var clampCss = 'html,body{max-width:100%!important;overflow-x:hidden!important}';
+    // Clamp the page itself (html + body) to the screen width and hide horizontal
+    // overflow, so a body/wrapper set wider than the phone can't show a black band
+    // or pan sideways. Body-only (never body>*, which broke images/player).
+    var clampCss = 'html{overflow-x:hidden!important}' +
+      'body{max-width:100vw!important;width:auto!important;overflow-x:hidden!important;box-sizing:border-box!important}';
     function fixViewport() {
       try {
         if (hasCaptcha()) return;   // leave captcha pages untouched

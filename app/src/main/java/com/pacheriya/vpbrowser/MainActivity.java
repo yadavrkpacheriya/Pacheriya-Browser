@@ -453,7 +453,9 @@ public class MainActivity extends Activity {
         bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xFF15151A);
+        // subtle top-bar gradient for depth instead of a flat dull fill
+        GradientDrawable barBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF22222F, 0xFF16161F});
+        bar.setBackground(barBg);
         bar.setPadding(dp(6), dp(6), dp(6), dp(6));
 
         TextView back = iconBtn("\u2039");
@@ -507,8 +509,9 @@ public class MainActivity extends Activity {
         pill.setOrientation(LinearLayout.HORIZONTAL);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable gd = new GradientDrawable();
-        gd.setColor(0xFF26262F);
+        gd.setColor(0xFF2B2B3A);
         gd.setCornerRadius(dp(22));
+        gd.setStroke(dp(1), 0x1FFFFFFF);   // subtle rim so the pill reads as a raised element
         pill.setBackground(gd);
         pill.setPadding(dp(12), 0, dp(6), 0);
         lockIcon = new TextView(this);
@@ -519,7 +522,7 @@ public class MainActivity extends Activity {
         dlIcon = new FrameLayout(this);
         TextView dlI = iconBtn("\u2B07");
         dlI.setTextSize(20);
-        dlI.setTextColor(0xFFE2B33C);
+        dlI.setTextColor(0xFFFFC233);
         dlIcon.addView(dlI, new FrameLayout.LayoutParams(dp(40), dp(40)));
         dlBadge = new TextView(this);
         dlBadge.setTextColor(Color.WHITE);
@@ -544,7 +547,7 @@ public class MainActivity extends Activity {
         findBar = new LinearLayout(this);
         findBar.setOrientation(LinearLayout.HORIZONTAL);
         findBar.setGravity(Gravity.CENTER_VERTICAL);
-        findBar.setBackgroundColor(0xFF24242B);
+        findBar.setBackgroundColor(0xFF262635);
         findBar.setVisibility(View.GONE);
         findBox = new EditText(this);
         findBox.setSingleLine(true);
@@ -572,14 +575,14 @@ public class MainActivity extends Activity {
         dlPanel = new LinearLayout(this);
         dlPanel.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable dpbg = new GradientDrawable();
-        dpbg.setColor(0xFF23232E);
+        dpbg.setColor(0xFF262635);
         dpbg.setCornerRadius(dp(16));
         dpbg.setStroke(dp(1), 0x33FFFFFF);
         dlPanel.setBackground(dpbg);
         dlPanel.setElevation(dp(18));
         dlPanel.setVisibility(View.GONE);
         dlHead = new TextView(this);
-        dlHead.setTextColor(0xFFE2B33C);
+        dlHead.setTextColor(0xFFFFC233);
         dlHead.setTextSize(14);
         dlHead.setTypeface(null, android.graphics.Typeface.BOLD);
         dlHead.setPadding(dp(16), dp(9), dp(16), dp(9));
@@ -608,7 +611,7 @@ public class MainActivity extends Activity {
         content.addView(dlPanel, dol);
         navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
-        navBar.setBackgroundColor(0xFF15151A);
+        navBar.setBackgroundColor(0xFF16161F);
         String[] nl = {"\u2039", "\u203A", "\u2302", "\u27F3"};
         for (int ni = 0; ni < nl.length; ni++) {
             final int nid2 = ni;
@@ -725,10 +728,10 @@ public class MainActivity extends Activity {
                     return ft.wv != null && ft.wv.getScrollY() > 2;
                 }
             };
-            t.swipe.setColorSchemeColors(0xFFE2B33C);
+            t.swipe.setColorSchemeColors(0xFFFFC233);
             // Require a longer pull so a normal upward swipe doesn't accidentally refresh.
             try { t.swipe.setDistanceToTriggerSync(dp(140)); } catch (Throwable e) {}
-            t.swipe.setProgressBackgroundColorSchemeColor(0xFF1E1E26);
+            t.swipe.setProgressBackgroundColorSchemeColor(0xFF1E1E2A);
             if (t.wv.getParent() != null) ((ViewGroup) t.wv.getParent()).removeView(t.wv);
             t.swipe.addView(t.wv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             t.swipe.setOnRefreshListener(new androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener() {
@@ -740,7 +743,7 @@ public class MainActivity extends Activity {
         if (t.pendingUrl != null) { String pu = t.pendingUrl; t.pendingUrl = null; t.navOkUntil = System.currentTimeMillis() + 8000; t.wv.loadUrl(upgrade(t, pu)); }
         ((android.widget.AutoCompleteTextView) urlBox).setText(t.url.startsWith("file:") ? "" : t.url, false);
         setLock(t.url);
-        bar.setBackgroundColor(t.incognito ? 0xFF241A33 : 0xFF15151A);
+        bar.setBackgroundColor(t.incognito ? 0xFF241A33 : 0xFF16161F);
         tabBtn.setText(String.valueOf(tabs.size()));
         pb.setVisibility(View.INVISIBLE);
         refreshBadge();
@@ -786,7 +789,7 @@ public class MainActivity extends Activity {
         final android.app.Dialog dlg = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         LinearLayout rootL = new LinearLayout(this);
         rootL.setOrientation(LinearLayout.VERTICAL);
-        rootL.setBackgroundColor(0xFF101014);
+        rootL.setBackgroundColor(0xFF0D0D14);
 
         // header
         LinearLayout head = new LinearLayout(this);
@@ -799,7 +802,7 @@ public class MainActivity extends Activity {
         ht.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         head.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView done = new TextView(this);
-        done.setText("Done"); done.setTextColor(0xFFE2B33C); done.setTextSize(16);
+        done.setText("Done"); done.setTextColor(0xFFFFC233); done.setTextSize(16);
         done.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         done.setPadding(dp(12), dp(8), dp(4), dp(8));
         done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { dlg.dismiss(); } });
@@ -820,8 +823,8 @@ public class MainActivity extends Activity {
                 final Tab t = tabs.get(j);
                 FrameLayout card = new FrameLayout(this);
                 android.graphics.drawable.GradientDrawable cg = new android.graphics.drawable.GradientDrawable();
-                cg.setColor(0xFF1C1C24); cg.setCornerRadius(dp(14));
-                if (t == cur) { cg.setStroke(dp(2), 0xFFE2B33C); }
+                cg.setColor(0xFF1E1E2A); cg.setCornerRadius(dp(14));
+                if (t == cur) { cg.setStroke(dp(2), 0xFFFFC233); }
                 card.setBackground(cg);
                 LinearLayout cc = new LinearLayout(this); cc.setOrientation(LinearLayout.VERTICAL);
                 // title row
@@ -871,13 +874,13 @@ public class MainActivity extends Activity {
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setGravity(Gravity.CENTER);
-        bottom.setBackgroundColor(0xFF17171E);
+        bottom.setBackgroundColor(0xFF16161F);
         bottom.setPadding(dp(16), dp(14), dp(16), dp(16));
         TextView nt = new TextView(this);
         nt.setText("+  New tab"); nt.setTextColor(Color.WHITE); nt.setTextSize(16);
         nt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         android.graphics.drawable.GradientDrawable ntb = new android.graphics.drawable.GradientDrawable();
-        ntb.setColor(0xFFE2B33C); ntb.setCornerRadius(dp(24));
+        ntb.setColor(0xFFFFC233); ntb.setCornerRadius(dp(24));
         nt.setBackground(ntb); nt.setGravity(Gravity.CENTER);
         nt.setTextColor(0xFF1A1405);
         nt.setPadding(dp(28), dp(12), dp(28), dp(12));
@@ -1823,13 +1826,13 @@ public class MainActivity extends Activity {
         android.util.TypedValue tv = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
         c.setForeground(getResources().getDrawable(tv.resourceId, getTheme()));
-        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(19); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFE2B33C);
+        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(19); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFFFC233);
         TextView tx = new TextView(this); tx.setText(label); tx.setTextColor(0xFFD2D2DE); tx.setTextSize(10f); tx.setGravity(Gravity.CENTER);
         tx.setSingleLine(true); tx.setPadding(0, dp(3), 0, dp(2));
         TextView st = new TextView(this); st.setTextSize(9f); st.setGravity(Gravity.CENTER);
         if (state == 1) { st.setText("● ON"); st.setTextColor(0xFF4ADE80); }
         else if (state == 0) { st.setText("○ off"); st.setTextColor(0xFF777784); }
-        else { st.setText("›"); st.setTextColor(0xFFE2B33C); st.setTextSize(13f); }
+        else { st.setText("›"); st.setTextColor(0xFFFFC233); st.setTextSize(13f); }
         c.addView(ic); c.addView(tx); c.addView(st);
         c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { dlg.dismiss(); act.run(); } });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -2934,7 +2937,7 @@ public class MainActivity extends Activity {
                 r.setTextColor(Color.WHITE);
                 r.setTextSize(15);
                 r.setPadding(dp(20), dp(13), dp(16), dp(13));
-                r.setBackgroundColor(0xFF24242B);
+                r.setBackgroundColor(0xFF262635);
                 r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                     if (o.finder) { t.panelOpen = false; rebuildPanel(); new Bridge(t).dlAs(o.url, o.tag); }
                     else startOpt(t, o);
@@ -3165,7 +3168,7 @@ public class MainActivity extends Activity {
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tvv, true);
         row.setBackgroundResource(tvv.resourceId);
         TextView ic = new TextView(this);
-        ic.setText(icon); ic.setTextSize(16); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFE2B33C);
+        ic.setText(icon); ic.setTextSize(16); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFFFC233);
         TextView tx = new TextView(this);
         tx.setText(label); tx.setTextColor(id == 17 ? 0xFFFF8A80 : Color.WHITE); tx.setTextSize(15); tx.setSingleLine(true);
         row.addView(ic, new LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -3180,7 +3183,7 @@ public class MainActivity extends Activity {
     private TextView quickIcon(final PopupWindow pop, String glyph, int size, boolean enabled, final Runnable act) {
         TextView b = new TextView(this);
         b.setText(glyph); b.setTextSize(size); b.setGravity(Gravity.CENTER);
-        b.setTextColor(enabled ? 0xFFE2B33C : 0xFF55555E);
+        b.setTextColor(enabled ? 0xFFFFC233 : 0xFF55555E);
         GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(0xFF26262F);
         b.setBackground(g);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
@@ -3201,7 +3204,7 @@ public class MainActivity extends Activity {
             java.util.List<String[]> shown = new java.util.ArrayList<>();
             @Override public View getView(int i, View cv, ViewGroup p) {
                 LinearLayout row = new LinearLayout(MainActivity.this); row.setOrientation(LinearLayout.VERTICAL);
-                row.setPadding(dp(14), dp(9), dp(14), dp(9)); row.setBackgroundColor(0xFF1C1C24);
+                row.setPadding(dp(14), dp(9), dp(14), dp(9)); row.setBackgroundColor(0xFF1E1E2A);
                 String[] it = shown.get(i);
                 TextView a = new TextView(MainActivity.this); a.setText(it[0]); a.setTextColor(Color.WHITE); a.setTextSize(14); a.setSingleLine(true); a.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 TextView b = new TextView(MainActivity.this); b.setText(it[1]); b.setTextColor(0xFF8A8A96); b.setTextSize(12); b.setSingleLine(true); b.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -3233,7 +3236,7 @@ public class MainActivity extends Activity {
         };
         ac.setThreshold(1);
         ac.setAdapter(ad);
-        ac.setDropDownBackgroundDrawable(new ColorDrawable(0xFF1C1C24));
+        ac.setDropDownBackgroundDrawable(new ColorDrawable(0xFF1E1E2A));
         ac.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
             public void onItemClick(android.widget.AdapterView<?> parent, View v, int pos, long id) {
                 String[] it = ad.getItem(pos);
@@ -3363,7 +3366,7 @@ public class MainActivity extends Activity {
                 TextView a = new TextView(this); a.setText("\uD83D\uDD12"); a.setTextSize(44); a.setGravity(Gravity.CENTER);
                 TextView b = new TextView(this); b.setText("Pacheriya Browser is locked"); b.setTextColor(Color.WHITE); b.setTextSize(17); b.setGravity(Gravity.CENTER); b.setPadding(0, dp(14), 0, dp(18));
                 TextView u = new TextView(this); u.setText("Unlock"); u.setTextColor(0xFF1A1405); u.setTextSize(16); u.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                GradientDrawable g = new GradientDrawable(); g.setColor(0xFFE2B33C); g.setCornerRadius(dp(24)); u.setBackground(g);
+                GradientDrawable g = new GradientDrawable(); g.setColor(0xFFFFC233); g.setCornerRadius(dp(24)); u.setBackground(g);
                 u.setPadding(dp(34), dp(12), dp(34), dp(12));
                 u.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { appLockGate(); } });
                 l.addView(a); l.addView(b); l.addView(u, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -3527,7 +3530,7 @@ public class MainActivity extends Activity {
         android.util.TypedValue tv = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
         c.setForeground(getResources().getDrawable(tv.resourceId, getTheme()));
-        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(20); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFE2B33C);
+        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(20); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFFFC233);
         TextView tx = new TextView(this); tx.setText(label); tx.setTextColor(0xFFD2D2DE); tx.setTextSize(10.5f); tx.setGravity(Gravity.CENTER);
         tx.setSingleLine(true); tx.setMaxLines(1); tx.setPadding(0, dp(4), 0, 0);
         c.addView(ic); c.addView(tx);
@@ -3546,7 +3549,7 @@ public class MainActivity extends Activity {
         android.util.TypedValue tvv = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tvv, true);
         header.setBackgroundResource(tvv.resourceId);
-        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(16); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFE2B33C);
+        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(16); ic.setGravity(Gravity.CENTER); ic.setTextColor(0xFFFFC233);
         TextView tx = new TextView(this); tx.setText(title); tx.setTextColor(0xFFCFCFE0); tx.setTextSize(15); tx.setSingleLine(true);
         final TextView arrow = new TextView(this); arrow.setText("\u25BE"); arrow.setTextColor(0xFF8A8C93); arrow.setTextSize(13);
         header.addView(ic, new LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT));

@@ -1045,7 +1045,10 @@ public class MainActivity extends Activity {
                         // allow it unless it goes to an ad / throwaway host.
                         boolean serverHop = r.isRedirect() && !adHost && !sketchy;
                         authHop = authHop || looksLikeLogin(dest, full);
-                        if (recentTap) t.navOkUntil = System.currentTimeMillis() + 8000;
+                        // NOTE: do NOT set navOkUntil from a tap here. navOkUntil means "the user
+                        // explicitly navigated" (address bar / opened link) and excuses a jump to a
+                        // sketchy/cheap-TLD host. A tap must not grant that, or a pop-under that rides
+                        // the tap would be allowed. Taps already set tapChainUntil for same-site hops.
                         // A throwaway-TLD host only counts against a jump to ANOTHER site: browsing inside a .top/.fun site is normal.
                         // A cross-site jump to a sketchy/ad host is blocked even right after a tap -
                         // pop-under ads hijack your tap to open a junk domain (e.g. *.qpon), which a

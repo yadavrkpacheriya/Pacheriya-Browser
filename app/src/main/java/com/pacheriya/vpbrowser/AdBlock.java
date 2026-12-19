@@ -58,7 +58,12 @@ final class AdBlock {
         "in","us","uk","ca","au","de","fr","es","it","nl","ru","cn","jp","kr","br","mx","za","se","no","fi","dk","pl",
         "ch","at","be","ie","nz","sg","hk","tw","ae","sa","id","my","th","vn","ph","pk","bd","lk","np","ir","tr","ua",
         "gr","pt","cz","ro","hu","il","eg","ng","ke","ar","cl","pe","edu.in","gov.in","ac.in","co.in","co.uk","org.uk",
-        "online","site","store","shop","blog","news","xyz","tech","world","live","life","media","agency","studio","page","wiki","cloud","email","gg","to","sh","fm","so","is"
+        "blog","news","tech","media","agency","studio","wiki","cloud","email","gg","fm"
+        // NOTE: cheap TLDs heavily abused by pop-under redirects (shop, xyz, top, online,
+        // site, store, live, life, world, click, link, page, to, sh, so, is, ...) are
+        // DELIBERATELY left out, so a cross-site redirect to them counts as sketchy and
+        // is blocked. A site on such a TLD still opens when you type/tap its link directly
+        // (explicitNav), just not as a silent pop-under.
     ));
     /** True when a host's TLD is not a recognised real one — a strong pop-under signal. */
     static boolean weirdTld(String url) {

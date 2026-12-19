@@ -1819,7 +1819,7 @@ public class MainActivity extends Activity {
     private View settingCard(final android.app.Dialog dlg, String icon, String label, int state, final Runnable act) {
         LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER);
         c.setPadding(dp(2), dp(10), dp(2), dp(8));
-        GradientDrawable bg = new GradientDrawable(); bg.setColor(0x14FFFFFF); bg.setCornerRadius(dp(12)); c.setBackground(bg);
+        GradientDrawable bg = new GradientDrawable(); bg.setColor(0x1AFFFFFF); bg.setCornerRadius(dp(14)); bg.setStroke(dp(1), 0x1FFFFFFF); c.setBackground(bg);
         android.util.TypedValue tv = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);
         c.setForeground(getResources().getDrawable(tv.resourceId, getTheme()));
@@ -3522,7 +3522,7 @@ public class MainActivity extends Activity {
         c.setGravity(Gravity.CENTER);
         c.setPadding(dp(2), dp(10), dp(2), dp(10));
         GradientDrawable cbg = new GradientDrawable();
-        cbg.setColor(0x14FFFFFF); cbg.setCornerRadius(dp(12));
+        cbg.setColor(0x1AFFFFFF); cbg.setCornerRadius(dp(14)); cbg.setStroke(dp(1), 0x1FFFFFFF);
         c.setBackground(cbg);
         android.util.TypedValue tv = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true);

@@ -42,12 +42,21 @@
       var t = n.nodeValue.trim();
       if (t.length < 2 || !/[^\s\d\W]/.test(t)) continue;
       if (n.__vpOrig === undefined) nodes.push(n);
-      if (nodes.length > 1500) break;
+      if (nodes.length > 6000) break;   // long chapters have far more than 1500 text nodes
     }
     if (!nodes.length) return;
-    tr(nodes.map(function (n) { return n.nodeValue.trim(); }), tl, function (out) {
-      nodes.forEach(function (n, i) { if (out[i]) { n.__vpOrig = n.nodeValue; n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), out[i]); } });
-    });
+    // Translate in batches so a long page fully translates (one giant request can
+    // be rejected or truncated, leaving the page half-done).
+    var BATCH = 80;
+    function doBatch(start) {
+      if (start >= nodes.length) return;
+      var slice = nodes.slice(start, start + BATCH);
+      tr(slice.map(function (n) { return n.nodeValue.trim(); }), tl, function (out) {
+        slice.forEach(function (n, i) { if (out[i]) { n.__vpOrig = n.nodeValue; n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), out[i]); } });
+        doBatch(start + BATCH);   // next batch after this one returns
+      });
+    }
+    doBatch(0);
   };
   /* ---- reading mode ---- */
   function txt(e) { return e.innerText || e.textContent || ''; }

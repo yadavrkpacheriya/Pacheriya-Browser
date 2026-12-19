@@ -89,7 +89,11 @@ final class AdBlock {
        still works offline and before the first download. */
     private static final String[] LISTS = {
         "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext",
-        "https://adaway.org/hosts.txt" };
+        "https://adaway.org/hosts.txt",
+        // Pop-under / redirect ad networks (the "revolving domain" kind that hijack a tap on
+        // sites like wtr-lab) - ~182k popup/popunder adserver domains. This is the list that
+        // specifically stops these redirects, which the general ad lists above miss.
+        "https://raw.githubusercontent.com/AdroitAdorKhan/antipopads-re/master/formats/domains.txt" };
     private static volatile java.util.Set<String> extra = java.util.Collections.emptySet();
     private static boolean loading;
 
@@ -110,7 +114,7 @@ final class AdBlock {
                     if (h.getResponseCode() != 200) continue;
                     java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), "UTF-8"));
                     String line; int n = 0;
-                    while ((line = br.readLine()) != null && n < 200000) { all.append(line).append('\n'); n++; }
+                    while ((line = br.readLine()) != null && n < 400000) { all.append(line).append('\n'); n++; }
                     br.close();
                 } catch (Throwable e) { /* offline: try again next time */ }
             }

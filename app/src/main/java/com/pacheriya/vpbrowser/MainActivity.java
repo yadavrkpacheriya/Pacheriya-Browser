@@ -371,12 +371,15 @@ public class MainActivity extends Activity {
         injected = adFlag + "\n" + authGate + "\n" + asset("vp-core.js") + "\n" + g + css + gz + g + vp + gz;
 
         String ua = WebSettings.getDefaultUserAgent(this);
-        defaultUa = ua.replace("; wv", "").replaceAll("Version/\\d+\\.\\d+ ", "");
         java.util.regex.Matcher cm = Pattern.compile("Chrome/([\\d.]+)").matcher(ua);
         String cv = cm.find() ? cm.group(1) : "120.0.0.0";
         desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + cv + " Safari/537.36";
-        // Clean mobile-Chrome UA (no "wv", real Pixel) used ONLY on sign-in hosts so Google/MS accept the in-app WebView.
+        // Clean mobile-Chrome UA (no "wv", real Pixel). Used as the DEFAULT now: the old
+        // default stripped "; wv" AND the Version/ token, producing a UA that matched no
+        // real browser, which made Cloudflare Turnstile keep re-challenging ("Stuck
+        // looping"). A genuine mobile-Chrome UA lets the security check complete.
         authUa = "Mozilla/5.0 (Linux; Android 14; Pixel 8a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + cv + " Mobile Safari/537.36";
+        defaultUa = authUa;
         UA_EDGE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + cv + " Safari/537.36 Edg/" + cv;
         UA_IE = "Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko";
         // Old-Chrome UA that XMEye / Hikvision / Dahua DVR web pages demand ("download 44.0 or earlier"); auto-used on LAN IPs.

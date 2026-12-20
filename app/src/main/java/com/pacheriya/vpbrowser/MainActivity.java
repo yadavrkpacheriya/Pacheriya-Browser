@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
         long tapChainUntil;   // after a real finger tap: the hops that follow it (login, form result) are allowed until this time
         long navOkUntil;   // a user-started navigation: its own redirect chain is allowed until this time
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
+        boolean cf;        // a Cloudflare / bot-check challenge is currently running on this tab
         boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
     }
 
@@ -1201,7 +1202,16 @@ public class MainActivity extends Activity {
             }
 
             @Override public void onReceivedTitle(WebView v, String ti) {
-                if (ti != null) { t.title = ti; if (!t.incognito && t.url != null && t.url.startsWith("http")) Store.addHistory(sp, ti, t.url); }
+                if (ti != null) {
+                    // A Cloudflare / bot-check challenge titles the page "Just a moment…" /
+                    // "Performing security verification" / "Attention Required". While it's up,
+                    // mark the tab so ad-blocking is OFF (a blocked request was looping it).
+                    boolean wasCf = t.cf;
+                    t.cf = ti.matches("(?i).*(just a moment|attention required|performing security|security verification|checking your browser).*");
+                    if (wasCf && !t.cf) { /* challenge passed */ }
+                    t.title = ti;
+                    if (!t.incognito && t.url != null && t.url.startsWith("http") && !t.cf) Store.addHistory(sp, ti, t.url);
+                }
             }
 
             @Override public Bitmap getDefaultVideoPoster() { return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); }
@@ -3114,7 +3124,7 @@ public class MainActivity extends Activity {
 
     /** True when the ad blocker should run for this tab (global switch on AND this site is not on the per-site allow list). */
     private boolean ab(Tab t) {
-        if (t != null && (t.adOff || t.clean)) return false;
+        if (t != null && (t.adOff || t.clean || t.cf)) return false;   // t.cf: a Cloudflare/bot challenge is running — don't block anything
         // TIER 1: never ad-block on secure sites (bank/payment/gov) - leave them untouched.
         if (t != null && (isSecureHost(t.pageHost) || isSecureHost(hostOf(t.url)))) return false;
         return adblock;

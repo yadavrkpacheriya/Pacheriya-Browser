@@ -205,18 +205,33 @@ final class AdBlock {
             if (learnFile.exists()) {
                 java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(learnFile), "UTF-8"));
                 String l; int n = 0;
-                while ((l = br.readLine()) != null && n < 20000) { l = l.trim(); if (!l.isEmpty()) { learned.add(l); n++; } }
+                while ((l = br.readLine()) != null && n < 20000) { l = l.trim(); if (!l.isEmpty() && !neverLearn(l)) { learned.add(l); n++; } }
                 br.close();
             }
         } catch (Throwable e) { /* start empty */ }
     }
 
     /** Remember a bad domain (registrable part) so it's blocked everywhere next time. */
+    // NEVER learn (block) these: security/verification, captcha, auth, and major CDN/
+    // infra. Learning one of these breaks the page (e.g. an endless Cloudflare
+    // "Performing security verification" loop). Allowlist wins over learning.
+    private static final String[] NEVER_LEARN = {
+        "cloudflare.com", "cloudflare.net", "cloudflareinsights.com", "cf-ipv", "challenges.cloudflare",
+        "hcaptcha.com", "recaptcha.net", "gstatic.com", "google.com", "googleapis.com", "googleusercontent.com",
+        "cloudfront.net", "akamai", "akamaihd.net", "fastly.net", "jsdelivr.net", "cdnjs", "unpkg.com",
+        "cloudflare-dns", "turnstile", "datadome", "perimeterx", "px-cloud", "arkoselabs", "funcaptcha",
+        "jquery.com", "bootstrapcdn.com", "amazonaws.com", "azureedge.net", "gvt1.com", "gvt2.com" };
+    static boolean neverLearn(String h) {
+        for (String s : NEVER_LEARN) if (h.contains(s)) return true;
+        return false;
+    }
     static void learn(String url) {
         try {
             String host = Uri.parse(url).getHost();
             if (host == null) return;
-            String reg = registrable(host.toLowerCase(Locale.ROOT));
+            String h = host.toLowerCase(Locale.ROOT);
+            if (neverLearn(h)) return;                       // never learn security/captcha/CDN/infra
+            String reg = registrable(h);
             if (reg == null || reg.length() < 4) return;
             if (learned.add(reg)) saveLearned();
         } catch (Throwable e) { /* ignore */ }
@@ -258,6 +273,7 @@ final class AdBlock {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT);
+            if (neverLearn(h)) return false;                 // allowlist: never block security/captcha/CDN/infra
             return builtInHost(h) || extraHost(h) || learnedHost(h);
         } catch (Exception e) { return false; }
     }
@@ -277,6 +293,7 @@ final class AdBlock {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT), low = url.toLowerCase(Locale.ROOT);
+            if (neverLearn(h)) return false;                     // allowlist wins: security/captcha/CDN/infra never blocked
             if (builtInHost(h) || learnedHost(h)) return true;   // learned ad domains blocked on sight
             for (String p : PATHS) if (low.contains(p)) return true;
             if (mediaLike(h, low)) return false;

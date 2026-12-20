@@ -6,6 +6,33 @@
      fragile iframe + postMessage + redirect handshake and leaves a blank stuck
      page (e.g. accounts.google.com/gsi/transform). So we do nothing there. */
   if (window.__vpSkip) return;
+  /* ---- Cloudflare / bot-check challenge pages: do NOTHING ----
+     A Cloudflare "Performing security verification" (Turnstile) challenge can appear
+     at a site's NORMAL url (e.g. wtr-lab.com/en/novel/...), so __vpSkip (host/path
+     based) misses it. Injecting our scripts or rewriting the DOM breaks the challenge
+     and it loops forever ("Stuck looping?"). Detect it by its own markers and bail,
+     now and whenever it appears, so Turnstile runs untouched. */
+  function vpIsChallenge() {
+    try {
+      if (/\/cdn-cgi\/(challenge|chl)/.test(location.pathname)) return true;
+      if (document.getElementById('challenge-running') || document.getElementById('challenge-form')
+          || document.getElementById('cf-challenge-running') || document.querySelector('.cf-turnstile, #challenge-stage, [id^="cf-chl"]')) return true;
+      // the challenge script tag
+      if (document.querySelector('script[src*="/cdn-cgi/challenge-platform/"]')) return true;
+      var t = (document.title || '');
+      if (/just a moment|attention required|performing security|security verification/i.test(t)) return true;
+    } catch (e) {}
+    return false;
+  }
+  if (vpIsChallenge()) { window.__vpSkip = 1; return; }
+  // Re-check for a few seconds in case the challenge markup arrives after us; if it does,
+  // stop everything we might have started.
+  try {
+    var cc = 0, cci = setInterval(function () {
+      if (vpIsChallenge()) { window.__vpSkip = 1; try { var s = document.getElementById('__vpClamp'); if (s) s.remove(); } catch (e) {} clearInterval(cci); }
+      if (++cc > 12) clearInterval(cci);
+    }, 500);
+  } catch (e) {}
   /* when the page last scrolled: the timed checks below wait until scrolling stops, so they never make it stutter */
   window.__vpScrollAt = 0;
   try { window.addEventListener('scroll', function () { window.__vpScrollAt = Date.now(); }, { passive: true, capture: true }); } catch (e) {}

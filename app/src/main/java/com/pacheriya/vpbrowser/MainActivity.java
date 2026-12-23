@@ -1165,6 +1165,41 @@ public class MainActivity extends Activity {
                 v.loadDataWithBaseURL(fu, html, "text/html", "utf-8", fu);
             }
 
+            @Override public void onReceivedHttpAuthRequest(final WebView v, final android.webkit.HttpAuthHandler h, final String host, final String realm) {
+                // HTTP Basic/Digest auth (router admin pages, some NVR web UIs, intranet).
+                // Reuse saved creds once; otherwise ask with a native username/password box.
+                String[] saved = v.getHttpAuthUsernamePassword(host, realm);
+                if (h.useHttpAuthUsernamePassword() && saved != null && saved[0] != null) {
+                    h.proceed(saved[0], saved[1]); return;
+                }
+                LinearLayout box = new LinearLayout(MainActivity.this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                int pad = (int)(18 * getResources().getDisplayMetrics().density);
+                box.setPadding(pad, pad/2, pad, 0);
+                final EditText un = new EditText(MainActivity.this); un.setHint("Username");
+                un.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+                final EditText pw = new EditText(MainActivity.this); pw.setHint("Password");
+                pw.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                box.addView(un); box.addView(pw);
+                new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Sign in")
+                    .setMessage(host + (realm != null && realm.length() > 0 ? "  •  " + realm : ""))
+                    .setView(box)
+                    .setPositiveButton("Sign in", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w2) {
+                            String u = un.getText().toString(), p = pw.getText().toString();
+                            v.setHttpAuthUsernamePassword(host, realm, u, p);
+                            h.proceed(u, p);
+                        }
+                    })
+                    .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w2) { h.cancel(); }
+                    })
+                    .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                        public void onCancel(DialogInterface d) { h.cancel(); }
+                    }).show();
+            }
+
             @Override public void onReceivedSslError(WebView v, android.webkit.SslErrorHandler h, android.net.http.SslError e) {
                 h.cancel();
                 toast("Security certificate problem on this site");

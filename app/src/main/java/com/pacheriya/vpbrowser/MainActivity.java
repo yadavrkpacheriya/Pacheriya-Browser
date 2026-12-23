@@ -978,7 +978,7 @@ public class MainActivity extends Activity {
                 if (adFile) {
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
-                if (saver && !r.isForMainFrame()) {
+                if (saver && !(t != null && t.clean) && !r.isForMainFrame()) {
                     String low = u.toLowerCase();
                     int qi = low.indexOf('?');
                     String path = qi > 0 ? low.substring(0, qi) : low;

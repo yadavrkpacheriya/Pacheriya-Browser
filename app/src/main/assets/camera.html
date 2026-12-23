@@ -18,8 +18,13 @@ video{width:100%;border-radius:10px;margin-top:12px;background:#000}
 <label>Camera type</label>
 <select id="brand">
  <option value="xmeye">XMEye / generic (/user=...)</option>
- <option value="dahua">Dahua</option>
- <option value="hik">Hikvision</option>
+ <option value="hik">Hikvision / Annke / Hiwatch</option>
+ <option value="dahua">Dahua / Amcrest / Lorex</option>
+ <option value="cp">CP Plus</option>
+ <option value="uniview">Uniview</option>
+ <option value="reolink">Reolink</option>
+ <option value="tplink">TP-Link / Tapo / VIGI</option>
+ <option value="axis">Axis</option>
  <option value="custom">Custom path</option>
 </select>
 <label>Camera IP or host</label>
@@ -49,8 +54,13 @@ video{width:100%;border-radius:10px;margin-top:12px;background:#000}
 <script>
 var $=function(i){return document.getElementById(i)};
 function path(brand,ch,sub){var s=sub?1:0;
- if(brand==='dahua')return '/cam/realmonitor?channel='+ch+'&subtype='+s;
- if(brand==='hik')return '/Streaming/Channels/'+ch+(sub?'02':'01');
+ if(brand==='dahua')return '/cam/realmonitor?channel='+ch+'&subtype='+s;              /* Dahua / Amcrest / Lorex */
+ if(brand==='hik')return '/Streaming/Channels/'+ch+(sub?'02':'01');                   /* Hikvision / Annke / Hiwatch */
+ if(brand==='cp')return '/Streaming/Channels/'+ch+(sub?'02':'01');                    /* CP Plus (Hik-style) */
+ if(brand==='uniview')return '/media/video'+ch+(sub?'/sub':'');                        /* Uniview */
+ if(brand==='axis')return '/axis-media/media.amp?camera='+ch+(sub?'&resolution=640x480':''); /* Axis */
+ if(brand==='reolink')return '/h264Preview_'+(ch.length<2?'0'+ch:ch)+'_'+(sub?'sub':'main'); /* Reolink */
+ if(brand==='tplink')return '/stream'+ch+(sub?'/2':'/1');                              /* TP-Link / Tapo / VIGI */
  if(brand==='custom')return $('cpath').value.trim()||'/';
  /* xmeye / generic: /user=..&channel=..&stream=.. */
  return '/user='+encodeURIComponent($('user').value)+'&password='+encodeURIComponent($('pass').value)+'&channel='+ch+'&stream='+s+'.sdp';
@@ -67,7 +77,9 @@ try{var o=JSON.parse(localStorage.getItem('vpcam')||'{}');for(var k in o)if($(k)
 $('play').onclick=function(){var u=build();if(!u){$('urlbox').innerHTML='<div class="url">Enter the camera IP first.</div>';return}save();
  $('urlbox').innerHTML='<div class="url">'+u.replace(/</g,'&lt;')+'</div>';
  $('vlc').style.display='block';$('copy').style.display='block';
- var v=$('v');v.src=u;v.load();v.play().catch(function(){});
+ // Play via the NATIVE camera player (ExoPlayer RTSP). WebView's <video> can't do RTSP.
+ if(window.VPApp&&VPApp.playCam){try{VPApp.playCam(u);}catch(e){location.href=u;}}
+ else{var v=$('v');v.src=u;v.load();v.play().catch(function(){location.href=u;});}
  $('vlc').onclick=function(){location.href=u};
  $('copy').onclick=function(){try{navigator.clipboard.writeText(u)}catch(e){}var t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(e){}t.remove();$('copy').textContent='Copied';setTimeout(function(){$('copy').textContent='Copy stream address'},1500)};
 };

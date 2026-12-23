@@ -2417,6 +2417,18 @@ public class MainActivity extends Activity {
             }).start();
         }
         @JavascriptInterface public void toast(final String s) { ui.post(new Runnable() { public void run() { MainActivity.this.toast(s); } }); }
+        // Play a CCTV/NVR/DVR/IP-camera stream (rtsp/http/hls) in the native ExoPlayer
+        // camera activity - WebView's <video> can't do RTSP, so this is how cameras play.
+        @JavascriptInterface public void playCam(final String url) {
+            if (url == null || url.isEmpty()) return;
+            ui.post(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(MainActivity.this, CameraActivity.class);
+                    i.putExtra("url", url);
+                    startActivity(i);
+                } catch (Throwable e) { toast("Couldn't open camera player"); }
+            } });
+        }
         // A page asked for a passkey, which Android WebView can't do. Offer to open
         // it in real Chrome (which can), instead of letting the login fail silently.
         @JavascriptInterface public void needsChrome(final String why) {

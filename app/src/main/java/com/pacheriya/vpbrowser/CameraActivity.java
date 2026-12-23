@@ -29,12 +29,18 @@ public class CameraActivity extends Activity {
     private PlayerView view;
     private TextView status;
     private String url;
+    private String[] cands;            // candidate stream URLs to try in order
+    private int ci = 0;                // current candidate index
     private boolean forceTcp = true;   // TCP first: most NVRs/DVRs refuse UDP across networks
-    private int tries = 0;
+    private boolean triedUdp = false;  // for the current candidate, have we also tried UDP?
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         url = getIntent().getStringExtra("url");
+        String list = getIntent().getStringExtra("candidates");
+        if (list != null && !list.isEmpty()) cands = list.split("\\n");
+        else if (url != null) cands = new String[]{ url };
+        if (cands != null && cands.length > 0) url = cands[0];
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR);
 
         FrameLayout root = new FrameLayout(this);
@@ -74,15 +80,19 @@ public class CameraActivity extends Activity {
                     else if (state == Player.STATE_BUFFERING) { status.setText("Buffering…"); status.setVisibility(View.VISIBLE); }
                 }
                 @Override public void onPlayerError(PlaybackException e) {
-                    // RTSP sometimes needs UDP, or the camera drops — retry a few times,
-                    // flipping transport, before giving up.
-                    tries++;
-                    if (tries <= 3 && url.startsWith("rtsp")) {
-                        forceTcp = !forceTcp;
-                        status.setText("Reconnecting… (" + tries + ")");
-                        view.postDelayed(new Runnable() { public void run() { start(); } }, 1200);
+                    // Try, for the current URL, TCP then UDP; if both fail move to the
+                    // next candidate path. This way one "Play" opens whatever the
+                    // NVR/DVR/camera actually speaks without the user guessing.
+                    if (url.startsWith("rtsp") && !triedUdp) {
+                        triedUdp = true; forceTcp = false;
+                        status.setText("Reconnecting over UDP…");
+                        view.postDelayed(new Runnable() { public void run() { start(); } }, 800);
+                    } else if (cands != null && ci + 1 < cands.length) {
+                        ci++; url = cands[ci]; triedUdp = false; forceTcp = true;
+                        status.setText("Trying another stream path… (" + (ci + 1) + "/" + cands.length + ")");
+                        view.postDelayed(new Runnable() { public void run() { start(); } }, 600);
                     } else {
-                        status.setText("Couldn't play this camera.\n\nCheck the IP, port, user/password,\nand that you're on the same network (or the port is forwarded).\n\nTap Back, then 'Open in VLC' for stubborn cameras.");
+                        status.setText("Couldn't play this camera.\n\nCheck the IP, port, user/password,\nand that you're on the same WiFi as the NVR\n(or the port is forwarded for remote access).\n\nXMEye P2P 'cloud' IDs can't be opened here —\nonly a real IP/port works. Tap Back, then\n'Open in VLC' for stubborn cameras.");
                         status.setVisibility(View.VISIBLE);
                     }
                 }

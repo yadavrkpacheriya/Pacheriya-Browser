@@ -2429,6 +2429,18 @@ public class MainActivity extends Activity {
                 } catch (Throwable e) { toast("Couldn't open camera player"); }
             } });
         }
+        // Newline-separated list of candidate stream URLs; the player tries each (TCP
+        // then UDP) until one connects - so one tap opens whatever the box speaks.
+        @JavascriptInterface public void playCamMulti(final String urls) {
+            if (urls == null || urls.isEmpty()) return;
+            ui.post(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(MainActivity.this, CameraActivity.class);
+                    i.putExtra("candidates", urls);
+                    startActivity(i);
+                } catch (Throwable e) { toast("Couldn't open camera player"); }
+            } });
+        }
         // A page asked for a passkey, which Android WebView can't do. Offer to open
         // it in real Chrome (which can), instead of letting the login fail silently.
         @JavascriptInterface public void needsChrome(final String why) {

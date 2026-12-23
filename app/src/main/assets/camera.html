@@ -13,11 +13,12 @@ video{width:100%;border-radius:10px;margin-top:12px;background:#000}
 .note{background:#1c1c24;border-radius:10px;padding:10px 12px;margin-top:14px;font-size:12.5px;color:#bbb}
 </style></head><body>
 <h2>Camera live view (RTSP)</h2>
-<p>Old XMEye / Dahua / Hikvision cameras need Internet Explorer's ActiveX for web video, which no phone browser can run. The live stream itself (RTSP) does work — fill in the details and this builds the stream address and tries to play it.</p>
+<p>Plays the live RTSP stream from your NVR / DVR / IP camera in a built-in player. Leave type on <b>Auto</b>, fill in the NVR's IP, your login and the channel, then Play — it tries every common stream path (XMEye/Coreprix, Dahua, Hikvision, Uniview, Reolink, TP-Link, Axis) until one connects. You must be on the <b>same WiFi as the NVR</b> (or have the RTSP port forwarded). XMEye P2P cloud IDs won't work — only a real IP/port.</p>
 
 <label>Camera type</label>
 <select id="brand">
- <option value="xmeye">XMEye / generic (/user=...)</option>
+ <option value="auto">Auto — try all (recommended)</option>
+ <option value="xmeye">XMEye / Coreprix / generic</option>
  <option value="hik">Hikvision / Annke / Hiwatch</option>
  <option value="dahua">Dahua / Amcrest / Lorex</option>
  <option value="cp">CP Plus</option>
@@ -62,23 +63,38 @@ function path(brand,ch,sub){var s=sub?1:0;
  if(brand==='reolink')return '/h264Preview_'+(ch.length<2?'0'+ch:ch)+'_'+(sub?'sub':'main'); /* Reolink */
  if(brand==='tplink')return '/stream'+ch+(sub?'/2':'/1');                              /* TP-Link / Tapo / VIGI */
  if(brand==='custom')return $('cpath').value.trim()||'/';
- /* xmeye / generic: /user=..&channel=..&stream=.. */
+ /* xmeye / Coreprix / generic: /user=..&password=..&channel=..&stream=.. (auth in path) */
  return '/user='+encodeURIComponent($('user').value)+'&password='+encodeURIComponent($('pass').value)+'&channel='+ch+'&stream='+s+'.sdp';
 }
-function build(){
- var brand=$('brand').value,host=$('host').value.trim().replace(/^rtsp:\/\//,'').replace(/\/.*$/,''),port=($('port').value.trim()||'554'),ch=($('ch').value.trim()||'1'),u=$('user').value.trim(),p=$('pass').value,sub=$('sub').checked;
- if(!host)return '';
- var auth=(brand==='xmeye')?'':((u?encodeURIComponent(u):'')+(p?':'+encodeURIComponent(p):'')+(u||p?'@':''));
- return 'rtsp://'+auth+host+':'+port+path(brand,ch,sub);
+function parts(){
+ return {brand:$('brand').value,
+  host:$('host').value.trim().replace(/^rtsp:\/\//,'').replace(/\/.*$/,''),
+  port:($('port').value.trim()||'554'),ch:($('ch').value.trim()||'1'),
+  u:$('user').value.trim(),p:$('pass').value,sub:$('sub').checked};
+}
+function urlFor(brand,P){var pa=path(brand,P.ch,P.sub);
+ var auth=(brand==='xmeye'&&pa.indexOf('/user=')===0)?'':((P.u?encodeURIComponent(P.u):'')+(P.p?':'+encodeURIComponent(P.p):'')+(P.u||P.p?'@':''));
+ return 'rtsp://'+auth+P.host+':'+P.port+pa;
+}
+function build(){var P=parts();if(!P.host)return '';return urlFor(P.brand==='auto'?'xmeye':P.brand,P);}
+// Ordered candidate list. 'auto' (and XMEye/Coreprix) try every common path so one
+// tap opens any NVR/DVR/camera without the user knowing the firmware.
+function cands(){var P=parts();if(!P.host)return [];
+ if(P.brand!=='auto'&&P.brand!=='xmeye')return [urlFor(P.brand,P)];
+ var order=['dahua','xmeye','hik','uniview','reolink','tplink','axis'],seen={},out=[];
+ order.forEach(function(b){var u=urlFor(b,P);if(!seen[u]){seen[u]=1;out.push(u);}});
+ return out;
 }
 $('brand').onchange=function(){var c=this.value==='custom';$('cpl').style.display=c?'block':'none';$('cpath').style.display=c?'block':'none'};
 function save(){try{var o={};['brand','host','port','ch','user'].forEach(function(k){o[k]=$(k).value});localStorage.setItem('vpcam',JSON.stringify(o))}catch(e){}}
 try{var o=JSON.parse(localStorage.getItem('vpcam')||'{}');for(var k in o)if($(k))$(k).value=o[k];$('brand').onchange()}catch(e){}
-$('play').onclick=function(){var u=build();if(!u){$('urlbox').innerHTML='<div class="url">Enter the camera IP first.</div>';return}save();
- $('urlbox').innerHTML='<div class="url">'+u.replace(/</g,'&lt;')+'</div>';
+$('play').onclick=function(){var list=cands(),u=list[0];if(!u){$('urlbox').innerHTML='<div class="url">Enter the camera IP first.</div>';return}save();
+ $('urlbox').innerHTML='<div class="url">'+u.replace(/</g,'&lt;')+'</div>'+(list.length>1?'<div style="opacity:.6;font-size:12px;margin-top:4px">Auto mode: will try '+list.length+' stream paths until one plays.</div>':'');
  $('vlc').style.display='block';$('copy').style.display='block';
  // Play via the NATIVE camera player (ExoPlayer RTSP). WebView's <video> can't do RTSP.
- if(window.VPApp&&VPApp.playCam){try{VPApp.playCam(u);}catch(e){location.href=u;}}
+ // playCamMulti tries every candidate path (TCP then UDP) until one connects.
+ if(window.VPApp&&VPApp.playCamMulti){try{VPApp.playCamMulti(list.join('\n'));}catch(e){location.href=u;}}
+ else if(window.VPApp&&VPApp.playCam){try{VPApp.playCam(u);}catch(e){location.href=u;}}
  else{var v=$('v');v.src=u;v.load();v.play().catch(function(){location.href=u;});}
  $('vlc').onclick=function(){location.href=u};
  $('copy').onclick=function(){try{navigator.clipboard.writeText(u)}catch(e){}var t=document.createElement('textarea');t.value=u;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(e){}t.remove();$('copy').textContent='Copied';setTimeout(function(){$('copy').textContent='Copy stream address'},1500)};

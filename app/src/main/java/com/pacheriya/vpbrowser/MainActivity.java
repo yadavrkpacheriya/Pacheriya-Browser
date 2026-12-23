@@ -1174,7 +1174,7 @@ public class MainActivity extends Activity {
                 }
                 LinearLayout box = new LinearLayout(MainActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
-                int pad = (int)(18 * getResources().getDisplayMetrics().density);
+                int pad = dp(18);
                 box.setPadding(pad, pad/2, pad, 0);
                 final EditText un = new EditText(MainActivity.this); un.setHint("Username");
                 un.setInputType(android.text.InputType.TYPE_CLASS_TEXT);

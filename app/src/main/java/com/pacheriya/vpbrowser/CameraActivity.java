@@ -33,6 +33,8 @@ public class CameraActivity extends Activity {
     private int ci = 0;                // current candidate index
     private boolean forceTcp = true;   // TCP first: most NVRs/DVRs refuse UDP across networks
     private boolean triedUdp = false;  // for the current candidate, have we also tried UDP?
+    private boolean connected = false; // a stream has played at least once (the URL is good)
+    private int reconnects = 0;        // mid-view drop reconnect attempts
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -76,12 +78,26 @@ public class CameraActivity extends Activity {
             player.setPlayWhenReady(true);
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
-                    if (state == Player.STATE_READY) status.setVisibility(View.GONE);
+                    if (state == Player.STATE_READY) { connected = true; reconnects = 0; status.setVisibility(View.GONE); }
                     else if (state == Player.STATE_BUFFERING) { status.setText("Buffering…"); status.setVisibility(View.VISIBLE); }
                 }
                 @Override public void onPlayerError(PlaybackException e) {
-                    // Try, for the current URL, TCP then UDP; if both fail move to the
-                    // next candidate path. This way one "Play" opens whatever the
+                    // If this URL already played and the stream dropped mid-view (weak WiFi,
+                    // camera hiccup), just reconnect the SAME URL a few times - don't fall
+                    // back to other paths or the failure screen.
+                    if (connected) {
+                        if (reconnects++ < 20) {
+                            status.setText("Stream dropped — reconnecting…");
+                            status.setVisibility(View.VISIBLE);
+                            view.postDelayed(new Runnable() { public void run() { start(); } }, 1500);
+                        } else {
+                            status.setText("Lost connection to the camera.\n\nTap Back and Play again.");
+                            status.setVisibility(View.VISIBLE);
+                        }
+                        return;
+                    }
+                    // First connection: try the current URL TCP then UDP; if both fail move
+                    // to the next candidate path, so one "Play" opens whatever the
                     // NVR/DVR/camera actually speaks without the user guessing.
                     if (url.startsWith("rtsp") && !triedUdp) {
                         triedUdp = true; forceTcp = false;

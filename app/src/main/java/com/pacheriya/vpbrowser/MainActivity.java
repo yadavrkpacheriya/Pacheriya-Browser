@@ -1808,11 +1808,11 @@ public class MainActivity extends Activity {
             {"⬇", "Update", 13, -1},
             {"🧹", "Clear data", 14, -1},
             {adHere ? "🚫" : "▶", adHere ? "Ads: off*" : "Allow ads", 15, adHere ? 0 : -1},
-            {"🧪", "Clean", 16, (cur != null && cur.clean) ? 1 : 0},
-            {"🌐", "Proxy", 17, sp.getString("proxy", "").isEmpty() ? 0 : 1},
+            // One "Network" card merges Proxy + VPN + Tunnel (they all route traffic) into a
+            // single chooser - was three overlapping cards.
+            {"🌐", "Network", 17, (!sp.getString("proxy", "").isEmpty() || vpnActive() || WarpTunnel.isUp(this)) ? 1 : 0},
             {"⤵", "Pull-refresh", 18, pullRef ? 1 : 0},
-            {"🛰", "VPN", 19, vpnActive() ? 1 : 0},
-            {"🔒", "Tunnel", 20, WarpTunnel.isUp(this) ? 1 : 0}
+            {"🧪", "Clean mode", 16, (cur != null && cur.clean) ? 1 : 0}
         };
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
@@ -2159,23 +2159,29 @@ public class MainActivity extends Activity {
             }).setNegativeButton("Cancel", null).show();
     }
 
+    // One chooser for all traffic-routing (merged Proxy + VPN + Tunnel).
     private void pickProxy() {
+        boolean tun = WarpTunnel.isUp(this);
         final String[] opts = {
-            "Off (direct connection)",
-            "Enter proxy (host:port)…",
-            "How this works / help"
+            "Off — direct connection",
+            (tun ? "✓ " : "") + "Secure tunnel (recommended, one tap)",
+            "Proxy (enter host:port)…",
+            "How these work / help"
         };
-        new AlertDialog.Builder(this).setTitle("Proxy / unblock sites")
+        new AlertDialog.Builder(this).setTitle("Network / unblock")
             .setItems(opts, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int which) {
-                    if (which == 0) { applyProxy(""); toast("Proxy off — direct connection"); }
-                    else if (which == 1) proxyEntry();
-                    else new AlertDialog.Builder(MainActivity.this).setTitle("Proxy / unblock")
-                        .setMessage("A proxy routes this browser's traffic through another server, so your ISP can't see or slow the sites you open, and region-blocked sites load.\n\n"
-                            + "Enter it as host:port, e.g. 51.158.68.26:8811. HTTP and HTTPS proxies work; SOCKS is not supported here.\n\n"
-                            + "Note: free public proxies change and die often — if one stops working, try another, or use a proxy you control for reliability.\n\n"
-                            + "This proxies only this browser, not your whole phone.")
-                        .setPositiveButton("OK", null).show();
+                    switch (which) {
+                        case 0: applyProxy(""); toggleTunnel(false); toast("Network: direct connection"); break;
+                        case 1: toggleTunnel(!WarpTunnel.isUp(MainActivity.this)); break;
+                        case 2: proxyEntry(); break;
+                        default: new AlertDialog.Builder(MainActivity.this).setTitle("Network / unblock")
+                            .setMessage("These route this browser's traffic so your ISP can't see or slow the sites you open and region-blocked sites load.\n\n"
+                                + "• Secure tunnel — one tap, uses an encrypted tunnel (needs Android's VPN permission once). Easiest; try this first.\n\n"
+                                + "• Proxy — enter a proxy as host:port (e.g. 51.158.68.26:8811). HTTP/HTTPS only, not SOCKS. Free public proxies die often; a proxy you control is more reliable.\n\n"
+                                + "Only one is used at a time, and only for this browser.")
+                            .setPositiveButton("OK", null).show();
+                    }
                 }
             }).show();
     }

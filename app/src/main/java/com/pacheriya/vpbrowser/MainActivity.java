@@ -1067,7 +1067,10 @@ public class MainActivity extends Activity {
                         boolean block = (adHost && (AdBlock.builtInBlockedHost(full) || !recentTap))
                             || sketchyJump
                             || (crossSite && !serverHop && !authHop && !recentTap && !(chain && !sketchy));
-                        if (block && t.pageHost != null) {
+                        // Never block a Cloudflare challenge/verify navigation, or any nav while a
+                        // challenge is running on this tab - that was looping the whole site.
+                        boolean cfNav = t.cf || full.contains("/cdn-cgi/") || dest.endsWith("cloudflare.com");
+                        if (block && !cfNav && t.pageHost != null) {
                             Diag.bump("redirects_blocked");   // silent — counted in Diagnostics, no toast
                             AdBlock.learn(full);              // LEARN this ad/redirect domain -> blocked on sight next time
                             return true;
@@ -3461,19 +3464,9 @@ public class MainActivity extends Activity {
         pop.setElevation(dp(14));
         pop.setAnimationStyle(android.R.style.Animation_Dialog);
 
-        /* Chrome-style quick-action icon row across the top: back, forward, bookmark, share */
-        LinearLayout quick = new LinearLayout(this);
-        quick.setOrientation(LinearLayout.HORIZONTAL);
-        quick.setGravity(Gravity.CENTER);
-        quick.setPadding(dp(6), dp(6), dp(6), dp(10));
-        quick.addView(quickIcon(pop, "\u2039", 30, cur != null && cur.wv.canGoBack(), new Runnable() { public void run() { goBack(); } }));
-        quick.addView(quickIcon(pop, "\u203A", 30, cur != null && cur.wv.canGoForward(), new Runnable() { public void run() { if (cur != null && cur.wv.canGoForward()) cur.wv.goForward(); } }));
-        quick.addView(quickIcon(pop, bm ? "\u2605" : "\u2606", 24, true, new Runnable() { public void run() { if (cur != null && cur.url != null && cur.url.startsWith("http")) toast(Store.toggleBookmark(sp, cur.title, cur.url) ? "Bookmark added" : "Bookmark removed"); } }));
-        quick.addView(quickIcon(pop, "\u21AA", 22, true, new Runnable() { public void run() { if (cur != null) share(cur.url); } }));
-        box.addView(quick);
-        View qdiv = new View(this); qdiv.setBackgroundColor(0x1AFFFFFF);
-        box.addView(qdiv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
-
+        // (Removed the top back/forward/bookmark/share icon row: back, forward and reload
+        //  are already on the bottom nav bar, and bookmark/share are cards below - the row
+        //  was a confusing duplicate.)
         boolean desktop = cur != null && (cur.uaMode >= 0 ? cur.uaMode : uaMode) == 1;
         boolean ieOn = cur != null && cur.uaMode == 3;
 

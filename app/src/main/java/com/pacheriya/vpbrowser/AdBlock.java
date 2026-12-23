@@ -293,6 +293,7 @@ final class AdBlock {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT), low = url.toLowerCase(Locale.ROOT);
+            if (low.contains("/cdn-cgi/")) return false;         // Cloudflare's own path (challenge/verify) - never block, or the site loops
             if (neverLearn(h)) return false;                     // allowlist wins: security/captcha/CDN/infra never blocked
             if (builtInHost(h) || learnedHost(h)) return true;   // learned ad domains blocked on sight
             for (String p : PATHS) if (low.contains(p)) return true;

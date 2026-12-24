@@ -418,10 +418,19 @@
           if (/url\(/i.test(el.style.backgroundImage || '')) continue;
           var r2 = realUrlOf(el); if (r2.src) el.style.backgroundImage = "url('" + r2.src + "')";
         }
-        if (broken >= 3) issue('IMAGES', broken + ' images still not loading on this page');
+        if (broken >= 3) {
+          issue('IMAGES', broken + ' images still not loading on this page');
+          __vpBrokenRuns = (__vpBrokenRuns || 0) + 1;
+          // If images stay broken across several passes, the blocker is likely killing
+          // the site's own content - self-heal: relax the blocker here and reload once.
+          if (__vpBrokenRuns >= 2 && broken >= 5 && !__vpHealed && window.VPApp && VPApp.selfHeal) {
+            __vpHealed = true; VPApp.selfHeal();
+          }
+        }
         return fixed;
       } catch (e) { return 0; }
     }
+    var __vpBrokenRuns = 0, __vpHealed = false;
     // Catch images the moment they fail OR are added later, on any site (SPA, infinite
     // scroll, dynamic galleries). One attached handler per image.
     function armImg(im) {

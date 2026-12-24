@@ -2866,6 +2866,21 @@ public class MainActivity extends Activity {
         }
         // A page reports a non-ad problem (slow load, layout black-space, player
         // slow, subtitles failed, etc.) into today's issue log for the daily report.
+        // The page detected its OWN content was broken while the blocker was on -> relax
+        // the blocker for this site permanently, then reload once so it loads clean.
+        @JavascriptInterface public void selfHeal() {
+            try {
+                if (t == null || t.url == null || !t.url.startsWith("http")) return;
+                if (t.adOff || t.clean) return;                 // blocker already off here
+                if (AdBlock.isRelaxed(t.url)) return;           // already relaxed
+                final String u = t.url;
+                AdBlock.relaxSite(u);
+                ui.post(new Runnable() { public void run() {
+                    toast("Fixed site loading — ad blocker relaxed here");
+                    if (cur != null) cur.wv.reload();
+                } });
+            } catch (Throwable e) {}
+        }
         @JavascriptInterface public void issueLog(String kind, String detail) {
             try {
                 String h = "";

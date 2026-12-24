@@ -109,7 +109,8 @@ final class AdBlock {
     static synchronized void init(final android.content.Context c) {
         if (loading) return;
         loading = true;
-        loadLearned(c);   // load what the blocker has learned on past visits
+        loadRelaxed(c);   // sites the blocker relaxed because it broke their content
+        loadLearned(c);   // load what the blocker has learned onpast visits
         new Thread(new Runnable() { public void run() {
             java.io.File f = new java.io.File(c.getFilesDir(), "adhosts.txt");
             try { if (f.exists()) extra = read(new java.io.FileInputStream(f)); } catch (Throwable e) { /* keep built-in list */ }
@@ -194,6 +195,36 @@ final class AdBlock {
             || h.contains("jwp") || h.contains("vimeo") || h.contains("brightcove") || h.contains("imasdk") || h.contains("player");
     }
 
+    // ---- Self-healing: sites where the blocker broke content get relaxed automatically ----
+    // If a page reports many of its own resources failed while the blocker was on, we add
+    // its host here and stop blocking on it, so the breakage never repeats on that site.
+    private static final java.util.Set<String> relaxed = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    private static java.io.File relaxFile;
+    static void loadRelaxed(android.content.Context c) {
+        try {
+            relaxFile = new java.io.File(c.getFilesDir(), "adrelaxed.txt");
+            if (relaxFile.exists()) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(relaxFile));
+                String l; while ((l = br.readLine()) != null) { l = l.trim(); if (!l.isEmpty()) relaxed.add(l); }
+                br.close();
+            }
+        } catch (Throwable e) {}
+    }
+    static boolean isRelaxed(String pageUrl) {
+        try { String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return false; return relaxed.contains(reg(ph.toLowerCase(Locale.ROOT))); }
+        catch (Exception e) { return false; }
+    }
+    /** Called when a page reports its content was broken by the blocker: relax that site for good. */
+    static synchronized void relaxSite(String pageUrl) {
+        try {
+            String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return;
+            String d = reg(ph.toLowerCase(Locale.ROOT));
+            if (relaxed.add(d) && relaxFile != null) {
+                java.io.FileWriter w = new java.io.FileWriter(relaxFile, true); w.write(d + "\n"); w.close();
+            }
+        } catch (Throwable e) {}
+    }
+
     // ---- Self-learning layer ----
     // Every domain we catch doing ad/redirect/pop-under behaviour is remembered and
     // persisted, so on its next appearance (on ANY site) it's blocked on first sight,
@@ -238,6 +269,7 @@ final class AdBlock {
             if (host == null) return;
             String h = host.toLowerCase(Locale.ROOT);
             if (neverLearn(h)) return;                       // never learn security/captcha/CDN/infra
+            if (mediaLike(h, url.toLowerCase(Locale.ROOT))) return;   // never learn a content/media CDN as an ad
             String reg = registrable(h);
             if (reg == null || reg.length() < 4) return;
             if (learned.add(reg)) saveLearned();
@@ -304,6 +336,14 @@ final class AdBlock {
             String h = host.toLowerCase(Locale.ROOT), low = url.toLowerCase(Locale.ROOT);
             if (low.contains("/cdn-cgi/")) return false;         // Cloudflare's own path (challenge/verify) - never block, or the site loops
             if (neverLearn(h)) return false;                     // allowlist wins: security/captcha/CDN/infra never blocked
+            // FIRST-PARTY is sacred: a resource from the same registrable domain as the
+            // page (its own CDN/subdomains included) is the site's OWN content - never
+            // block it, whatever any list says. This alone stops most "blocker broke the
+            // page" bugs for good.
+            if (pageUrl != null) { String ph = Uri.parse(pageUrl).getHost();
+                if (ph != null && reg(ph).equals(reg(h))) return false; }
+            // A site the user chose to relax (self-healed earlier, see relaxed set) - skip the blocker.
+            if (pageUrl != null && isRelaxed(pageUrl)) return false;
             // Hard ad hosts (static list + keywords) are blocked even for images - those
             // ARE ad networks. But the softer signals (self-learned, downloaded lists) must
             // NOT kill an image/media request: that's how a site's own thumbnails broke.
@@ -311,7 +351,6 @@ final class AdBlock {
             for (String p : PATHS) if (low.contains(p)) return true;   // definite ad path
             if (isImage || mediaLike(h, low)) return false;      // image/media from a non-ad host: let it load
             if (learnedHost(h)) return true;                     // learned ad domains (non-media only)
-            if (pageUrl != null) { String ph = Uri.parse(pageUrl).getHost(); if (ph != null && reg(ph).equals(reg(h))) return false; }
             return extraHost(h);
         } catch (Exception e) { return false; }
     }

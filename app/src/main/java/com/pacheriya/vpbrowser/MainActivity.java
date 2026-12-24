@@ -2087,16 +2087,31 @@ public class MainActivity extends Activity {
     private void startTunnel(final boolean on) {
         toast(on ? "Connecting secure tunnel…" : "Turning tunnel off…");
         new Thread(new Runnable() { public void run() {
-            String msg;
+            String msg; boolean ok = false;
             try {
                 msg = WarpTunnel.set(MainActivity.this, sp, on);
                 sp.edit().putBoolean("tunnel_on", on).apply();
+                ok = true;
             } catch (Throwable e) {
-                if (on) WarpTunnel.reset(sp);            // a bad saved device: sign up afresh next time
-                msg = "Tunnel could not " + (on ? "start" : "stop") + ": " + e.getMessage() + (on ? " - try again" : "");
+                if (on) {
+                    // A stale/bad saved WARP device is the usual cause. Forget it and
+                    // retry ONCE with a fresh sign-up now, so it self-heals on the spot
+                    // instead of just failing and fixing itself only next time.
+                    WarpTunnel.reset(sp);
+                    try {
+                        msg = WarpTunnel.set(MainActivity.this, sp, true);
+                        sp.edit().putBoolean("tunnel_on", true).apply();
+                        ok = true;
+                    } catch (Throwable e2) {
+                        msg = "Secure tunnel couldn't connect: " + e2.getMessage()
+                            + "\nYour network may be blocking it — try again, or use Network → Off.";
+                    }
+                } else {
+                    msg = "Tunnel could not stop: " + e.getMessage();
+                }
             }
-            final String m = msg;
-            ui.post(new Runnable() { public void run() { toast(m); if (on && cur != null) cur.wv.reload(); } });
+            final String m = msg; final boolean good = ok;
+            ui.post(new Runnable() { public void run() { toast(m); if (good && on && cur != null) cur.wv.reload(); } });
         } }).start();
     }
 

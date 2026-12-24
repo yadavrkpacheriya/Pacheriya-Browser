@@ -98,7 +98,10 @@ final class AdBlock {
         // Pop-under / redirect ad networks (the "revolving domain" kind that hijack a tap on
         // sites like wtr-lab) - ~182k popup/popunder adserver domains. This is the list that
         // specifically stops these redirects, which the general ad lists above miss.
-        "https://raw.githubusercontent.com/AdroitAdorKhan/antipopads-re/master/formats/domains.txt" };
+        "https://raw.githubusercontent.com/AdroitAdorKhan/antipopads-re/master/formats/domains.txt",
+        // StevenBlack unified hosts - the most comprehensive ad + tracker domain
+        // list (~130k), catches trackers/ad CDNs the lists above miss.
+        "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts" };
     private static volatile java.util.Set<String> extra = java.util.Collections.emptySet();
     private static boolean loading;
 
@@ -120,7 +123,7 @@ final class AdBlock {
                     if (h.getResponseCode() != 200) continue;
                     java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), "UTF-8"));
                     String line; int n = 0;
-                    while ((line = br.readLine()) != null && n < 400000) { all.append(line).append('\n'); n++; }
+                    while ((line = br.readLine()) != null && n < 700000) { all.append(line).append('\n'); n++; }
                     br.close();
                 } catch (Throwable e) { /* offline: try again next time */ }
             }

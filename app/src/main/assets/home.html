@@ -2,34 +2,40 @@
 <style>
 :root{--acc:#FFC233;--bg:#0d0d14;--card:#16161f;--card2:#1e1e2a;--rim:rgba(255,255,255,.08);--txt:#eee;--mut:#9aa}
 *{box-sizing:border-box}
-body{margin:0;background:
-  radial-gradient(900px 420px at 50% -120px,rgba(255,194,51,.10),transparent 60%),var(--bg);
-  color:var(--txt);font-family:system-ui,-apple-system,sans-serif;padding:30px 16px 70px;-webkit-tap-highlight-color:transparent}
-.logo{width:50px;height:50px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;
-  border-radius:16px;background:linear-gradient(145deg,#FFCF5A,#E79A12);color:#1a1205;font-weight:800;font-size:26px;
-  box-shadow:0 6px 20px rgba(255,194,51,.28)}
-h1{font-size:23px;font-weight:700;margin:0 0 3px;text-align:center;letter-spacing:.2px}
-p.s{color:var(--mut);margin:0 0 20px;font-size:13px;text-align:center}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;padding:0;-webkit-tap-highlight-color:transparent}
+/* Hero */
+.hero{position:relative;min-height:46vh;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:22px 18px 26px;background-size:cover;background-position:center;
+  background-image:linear-gradient(145deg,#26304a,#141a2b);transition:background-image .4s}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,13,20,.15) 0%,rgba(13,13,20,.35) 55%,rgba(13,13,20,.96) 100%)}
+.hero>*{position:relative;z-index:1}
+.logo{width:46px;height:46px;display:flex;align-items:center;justify-content:center;border-radius:14px;
+  background:linear-gradient(145deg,#FFCF5A,#E79A12);color:#1a1205;font-weight:800;font-size:24px;
+  box-shadow:0 6px 20px rgba(0,0,0,.35);margin-bottom:auto}
+.quote{font-size:18px;line-height:1.5;font-weight:600;margin:0 0 6px;text-shadow:0 2px 10px rgba(0,0,0,.6);max-width:92%}
+.qa{font-size:13px;color:#d8d8e0;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+/* Body */
+.wrap{padding:18px 16px 70px;margin-top:-14px;position:relative;z-index:2}
 .sb{max-width:560px;margin:0 auto 14px;display:flex;align-items:center;gap:6px;background:var(--card2);
-  border:1px solid var(--rim);border-radius:26px;padding:4px 6px 4px 4px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  border:1px solid var(--rim);border-radius:26px;padding:4px 6px 4px 4px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .sb select{appearance:none;-webkit-appearance:none;background:#2a2a38;color:var(--acc);border:0;border-radius:22px;padding:11px 12px;font-size:13px;max-width:128px;font-weight:600}
 .sb input{flex:1;border:0;background:transparent;padding:12px 6px;color:#fff;font-size:16px}
 .sb input::placeholder{color:#777}
 .sb button{background:linear-gradient(145deg,#FFCF5A,#F0A81C);color:#1a1205;border:0;border-radius:22px;width:42px;height:42px;font-size:18px;flex:none;font-weight:700}
-.ai{display:flex;align-items:center;justify-content:center;gap:7px;max-width:560px;margin:0 auto 22px;padding:13px;
-  border-radius:16px;background:linear-gradient(135deg,rgba(255,194,51,.14),rgba(255,194,51,.05));
-  border:1px solid rgba(255,194,51,.22);color:var(--acc);text-align:center;text-decoration:none;font-size:14.5px;font-weight:600}
-details{max-width:560px;margin:0 auto 10px;background:var(--card);border:1px solid var(--rim);border-radius:16px;padding:2px 14px;overflow:hidden}
-summary{padding:15px 4px;font-size:15px;font-weight:600;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
-summary:after{content:"\25BE";float:right;color:var(--acc);opacity:.7;transition:transform .2s}details[open] summary:after{transform:rotate(180deg)}
-.g{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;padding:4px 0 14px}
-.g a{display:flex;align-items:center;justify-content:center;min-height:46px;padding:11px 10px;border-radius:13px;
-  background:var(--card2);border:1px solid var(--rim);color:#f2f2f2;text-decoration:none;font-size:13.5px;text-align:center;line-height:1.3;font-weight:500}
-.g a:active{background:#2a2a3a;border-color:rgba(255,194,51,.4)}
-.a summary{color:var(--acc)}
-.sec{max-width:560px;margin:18px auto 8px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mut);font-weight:600}
+.tiles{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:flex;align-items:center;gap:10px;padding:16px 14px;border-radius:16px;background:var(--card);
+  border:1px solid var(--rim);color:#f2f2f2;text-decoration:none;font-size:15px;font-weight:600}
+.tile.full{grid-column:1 / -1;background:linear-gradient(135deg,rgba(255,194,51,.14),rgba(255,194,51,.05));border-color:rgba(255,194,51,.22);color:var(--acc)}
+.tile .ic{font-size:20px}
+.tile:active{border-color:rgba(255,194,51,.4)}
 </style></head>
-<body><div class="logo">P</div><h1>Pacheriya Browser</h1><p class="s">Search, type an address, or pick a site</p>
+<body>
+<div class="hero" id="hero">
+  <div class="logo">P</div>
+  <p class="quote" id="quote">Loading…</p>
+  <div class="qa" id="qauthor"></div>
+</div>
+<div class="wrap">
 <form class="sb" onsubmit="return doSearch()">
 <select id="mode" aria-label="Search type">
 <option value="web">Google</option>
@@ -42,7 +48,14 @@ summary:after{content:"\25BE";float:right;color:var(--acc);opacity:.7;transition
 <input id="q" placeholder="Search or type a site address" autocomplete="off">
 <button type="submit">&#10140;</button>
 </form>
-<a href="assistant.html" class="ai">&#10024; Assistant — search the web &amp; ask anything</a>
+<div class="tiles">
+  <a href="sites.html" class="tile full"><span class="ic">&#127760;</span> Browse Sites &amp; Categories</a>
+  <a href="assistant.html" class="tile"><span class="ic">&#10024;</span> Assistant</a>
+  <a href="finder.html" class="tile"><span class="ic">&#127909;</span> Video finder</a>
+  <a href="manga.html" class="tile"><span class="ic">&#128214;</span> Manga reader</a>
+  <a href="history.html" class="tile"><span class="ic">&#128336;</span> History</a>
+</div>
+</div>
 <script>
 function isUrl(q){return /^https?:\/\//i.test(q)||/^[^\s]+\.[a-z]{2,}([\/:?#].*)?$/i.test(q)}
 function doSearch(){var q=document.getElementById('q').value.trim(),m=document.getElementById('mode').value;
@@ -61,83 +74,56 @@ document.getElementById('mode').onchange=function(){try{localStorage.setItem('vp
  if(this.value==='finder'){location.href='finder.html';return}
  if(this.value==='manga'&&!document.getElementById('q').value.trim()){location.href='manga.html';return}
  document.getElementById('q').focus();};
-</script>
-<div id="c"></div>
-<script>
-var D=[["Video & Streaming (free, no account)", [["YouTube", "m.youtube.com"], ["Dailymotion", "dailymotion.com"], ["Vimeo", "vimeo.com"], ["MX Player", "mxplayer.in"], ["Tubi", "tubitv.com"], ["Pluto TV", "pluto.tv"], ["Internet Archive", "archive.org"], ["Bilibili", "bilibili.tv"], ["Rumble", "rumble.com"], ["Odysee", "odysee.com"], ["Twitch", "twitch.tv"]]], ["Dragon Ball (free to read / check where to watch)", [["MANGA Plus: Dragon Ball Super", "mangaplus.shueisha.co.jp"], ["JustWatch: DBZ in India", "justwatch.com/in/tv-show/dragon-ball-z"], ["Dragon Ball Official", "dragonball-official.com"]]], ["Free Movies (legal, no sign-in)", [["Internet Archive Films (download)", "archive.org/details/feature_films"], ["Public Domain Movies", "publicdomainmovies.net"], ["Classic Cinema Online", "classiccinemaonline.com"], ["Blender Open Movies (download)", "studio.blender.org/films"], ["Wikimedia Commons Films", "commons.wikimedia.org/wiki/Category:Feature_films"], ["Open Culture Free Movies", "openculture.com/freemoviesonline"], ["Tubi", "tubitv.com"], ["Pluto TV", "pluto.tv"], ["MX Player", "mxplayer.in"], ["Vimeo Public Domain", "vimeo.com/channels/publicdomainfilms"], ["Retrovision", "retrovision.tv"]]], ["Movies & Shows Info", [["IMDb", "imdb.com"], ["Rotten Tomatoes", "rottentomatoes.com"], ["JustWatch", "justwatch.com"], ["TMDB", "themoviedb.org"], ["Letterboxd", "letterboxd.com"], ["BookMyShow", "in.bookmyshow.com"]]], ["Manga & Webtoons (free to read)", [["MangaDex (in-app reader)", "manga.html"], ["MANGA Plus (Shueisha)", "mangaplus.shueisha.co.jp"], ["MangaDex", "mangadex.org"], ["WEBTOON", "webtoons.com"], ["Tapas", "tapas.io"], ["K Manga (Kodansha)", "kmanga.kodansha.com"], ["Comikey", "comikey.com"], ["Toonsutra (Indian)", "toonsutra.com"], ["Pratilipi Comics (Hindi)", "pratilipicomics.com"], ["MangaPlaza", "mangaplaza.com"], ["INKR Comics", "inkr.com"], ["Azuki", "azuki.co"], ["MangaMo", "mangamo.com"], ["Bato.to", "bato.to"], ["MangaFire", "mangafire.to"], ["ComicK", "comick.io"], ["Manganato", "manganato.com"], ["MangaKakalot", "mangakakalot.com"], ["AsuraScans", "asuracomic.net"], ["FlameComics", "flamecomics.xyz"], ["MangaPark", "mangapark.net"], ["MangaBuddy", "mangabuddy.com"], ["MangaReader.to", "mangareader.to"], ["Mangapill", "mangapill.com"], ["Manga4life (MangaSee)", "manga4life.com"], ["MangaHere", "mangahere.cc"], ["MangaFox (Fanfox)", "fanfox.net"], ["ReaperScans", "reaperscans.com"], ["Manhwaclan", "manhwaclan.com"], ["Webtoonscan", "webtoonscan.com"], ["Mangaclash", "mangaclash.com"], ["Mangatx", "mangatx.com"], ["Manhuaus", "manhuaus.com"], ["Manhuafast", "manhuafast.com"], ["Zinmanga", "zinmanga.com"], ["Mangakomi", "mangakomi.io"], ["Manga18fx-sfw", "mangarolls.com"], ["1stKissManga", "1stkissmanga.me"], ["Mangaowl", "mangaowl.io"], ["Mangagg", "mangagg.com"], ["Topmanhua", "topmanhua.com"], ["Mangatoto", "mangatoto.com"], ["Weebcentral", "weebcentral.com"], ["Kaiscans", "kaiscans.com"], ["Novelcool (manga)", "novelcool.com"], ["Mangadistrict", "mangadistrict.com"], ["Rizzcomic", "rizzfables.com"], ["Hivecomic", "hivecomic.com"], ["Drakecomic", "drakecomic.org"], ["Nightscans", "night-scans.com"], ["Luracasleols", "luracasleols.com"], ["Mangagalaxy", "mangagalaxy.me"], ["Comickfun", "comick.fun"], ["Batocomic mirror", "batocomic.com"], ["MangaKatana", "mangakatana.com"], ["Mangajar", "mangajar.com"], ["Mangaigo", "mangaigo.com"], ["Sheerzearly (Manga)", "sheerzearly.com"], ["Mangabat", "h.mangabat.com"], ["Mangairo", "mangairo.com"], ["Mangaweebs", "mangaweebs.in"], ["Manhwax", "manhwax.org"], ["Manhwatop", "manhwatop.com"], ["Manhwafull", "manhwafull.net"], ["S2Manga", "s2manga.com"], ["Setsu scans", "setsuscans.com"], ["Voidscans (Hslscans)", "hslm.xyz"], ["Luminscans", "luminscans.com"], ["Realmscans", "realm-scans.com"], ["Omegascans", "omegascans.org"], ["Resetscans", "reset-scans.co"], ["Arvenscans", "arvenscans.org"], ["Cosmicscans", "cosmic-scans.com"], ["Mangaread.org", "mangaread.org"], ["Mangaeffect", "mangaeffect.com"], ["Readm", "readm.org"], ["Mangago mirror", "mangago.me"], ["Comicextra", "comicextra.com"], ["Readcomiconline", "readcomiconline.li"], ["Webtoonxyz (sfw)", "webtoon.xyz"], ["Toongod", "toongod.org"], ["Likemanga", "likemanga.io"], ["Mangademon", "mangademon.org"], ["Zeroscans", "zscans.com"], ["Tcbscans (OP)", "tcbscans.com"], ["Harimanga", "harimanga.com"], ["Teenmanhua", "teenmanhua.com"]]], ["Comics (free previews and classics)", [["Marvel Comics (previews)", "marvel.com/comics"], ["DC Comics (previews)", "dc.com"], ["Raj Comics", "rajcomics.com"], ["Internet Archive Comics", "archive.org/details/comics"], ["Digital Comic Museum", "digitalcomicmuseum.com"], ["Comic Book Plus", "comicbookplus.com"], ["Comic Vine (info)", "comicvine.gamespot.com"]]], ["Japan, Korea, China manga (original sites, free)", [["Shonen Jump+ (Japan)", "shonenjumpplus.com"], ["Comic Walker (Japan)", "comic-walker.com"], ["Pixiv Comic (Japan)", "comic.pixiv.net"], ["Naver Webtoon (Korea)", "comic.naver.com"], ["Bilibili Comics (China)", "manga.bilibili.com"], ["Kuaikan (China)", "kuaikanmanhua.com"], ["Tencent Comics (China)", "ac.qq.com"], ["WEBTOON Global", "webtoons.com"]]],
-["Raw manga (original, untranslated)", [["Rawkuma (JP raw)", "rawkuma.net"], ["Manga1000 (JP raw)", "manga1000.top"], ["Manga1001 (JP raw)", "manga1001.in"], ["RawDevart", "rawdevart.art"], ["Rawotaku", "rawotaku.net"], ["Sintaku (raw)", "sintaku.top"], ["Manga Raw.so", "mangaraw.so"], ["Mangaraw.org", "mangaraw.org"], ["Weloma (raw)", "weloma.art"], ["Syosetu RAW", "syosetu.com"], ["Zip-manga (raw)", "zip-manga.com"], ["Klmanga (JP raw)", "klmanga.net"], ["13dl (raw downloads)", "13dl.net"], ["Rawinu", "rawinu.com"], ["NaroManga (raw)", "naromanga.com"], ["Comic-day (JP)", "comic-days.com"], ["Magcomi (JP)", "magcomi.com"], ["Comic Gardo (JP)", "comic-gardo.com"], ["Tonarinoyj (JP)", "tonarinoyj.jp"], ["Manhwaraw (KR raw)", "manhwaraw.com"], ["Toonkor (KR)", "toonkor.cloud"], ["Newtoki (KR)", "newtoki.com"], ["Manatoki (KR)", "manatoki.net"]]],
-["Colored manga & webtoons", [["WEBTOON (full color)", "webtoons.com"], ["Tapas (color)", "tapas.io"], ["Lezhin (color)", "lezhinus.com"], ["Tappytoon (color)", "tappytoon.com"], ["Manta (color)", "manta.net"], ["Pocket Comics (color)", "pocketcomics.com"], ["TappyToon", "tappytoon.com"], ["Mangatoon (color)", "mangatoon.mobi"], ["Webcomics (color)", "webcomicsapp.com"], ["Kakao Webtoon", "webtoon.kakao.com"], ["Colored-Manga", "colored-manga.com"], ["MangaDexColored (tag)", "mangadex.org"], ["Zinchanmanga color", "zinmanga.com"], ["Reaper (color scans)", "reaperscans.com"], ["Asura (color)", "asuracomic.net"], ["Flame (color)", "flamecomics.xyz"], ["Comick color tag", "comick.io"]]],
-["Novels & Web Novels (free to read)", [["Royal Road", "royalroad.com"], ["AllFreeNovels (no login)", "allfreenovels.net"], ["ReadNovel.me (no login)", "readnovel.me"], ["NovelBin (no login)", "novelbin.com"], ["LightNovelPub (no login)", "lightnovelpub.com"], ["Wattpad", "wattpad.com"], ["Webnovel", "webnovel.com"], ["Wuxiaworld", "wuxiaworld.com"], ["Syosetu (Japan)", "syosetu.com"], ["Kakuyomu (Japan)", "kakuyomu.jp"], ["Novel Updates (index)", "novelupdates.com"], ["Project Gutenberg", "gutenberg.org"], ["Standard Ebooks", "standardebooks.org"], ["Wikisource", "wikisource.org"], ["Pratilipi (Hindi)", "pratilipi.com"], ["Archive of Our Own", "archiveofourown.org"]]], ["Music & Audio (no account)", [["YouTube Music", "music.youtube.com"], ["JioSaavn", "jiosaavn.com"], ["Gaana", "gaana.com"], ["SoundCloud", "soundcloud.com"], ["Audiomack", "audiomack.com"], ["Bandcamp", "bandcamp.com"], ["Internet Archive Audio", "archive.org/details/audio"]]], ["Social (readable without an account)", [["Reddit", "reddit.com"], ["Threads", "threads.net"], ["Tumblr", "tumblr.com"], ["Bluesky", "bsky.app"], ["Mastodon", "mastodon.social"], ["9GAG", "9gag.com"], ["Imgur", "imgur.com"], ["Quora", "quora.com"]]], ["Gaming (free)", [["Steam Store", "store.steampowered.com"], ["Epic Games Store", "store.epicgames.com"], ["GOG", "gog.com"], ["itch.io (free games)", "itch.io"], ["IGN", "ign.com"], ["CrazyGames", "crazygames.com"], ["Poki", "poki.com"], ["Miniclip", "miniclip.com"], ["Y8", "y8.com"], ["Chess.com", "chess.com"], ["Lichess", "lichess.org"]]], ["Tools & AI (no account)", [["Google", "google.com"], ["Google Maps", "maps.google.com"], ["Google Translate", "translate.google.com"], ["Google Lens", "lens.google.com"], ["DuckDuckGo", "duckduckgo.com"], ["ChatGPT", "chatgpt.com"], ["Wikipedia", "wikipedia.org"], ["GitHub", "github.com"], ["Speedtest", "speedtest.net"], ["WeTransfer", "wetransfer.com"], ["Wayback Machine", "web.archive.org"]]]],AD=[["Pornhub", "pornhub.com"], ["XVideos", "xvideos.com"], ["XNXX", "xnxx.com"], ["xHamster", "xhamster.com"], ["Eporner", "eporner.com"], ["RedTube", "redtube.com"], ["SpankBang", "spankbang.com"], ["YouPorn", "youporn.com"], ["Tube8", "tube8.com"], ["TNAFlix", "tnaflix.com"], ["Beeg", "beeg.com"], ["Thumbzilla", "thumbzilla.com"], ["HQPorner", "hqporner.com"], ["Txxx", "txxx.com"], ["PornOne", "pornone.com"], ["Porntrex", "porntrex.com"], ["Fapster", "fapster.xxx"], ["Pornzog", "pornzog.com"], ["Hentai Haven", "hentaihaven.xxx"], ["Hanime", "hanime.tv"], ["HentaiCity", "hentaicity.com"], ["MissAV", "missav.com"], ["JAVHD", "javhd.com"], ["4tube", "4tube.com"], ["PornTN", "porntn.com"], ["AnyPorn", "anyporn.com"], ["Porn300", "porn300.com"]],CM=[["Chaturbate", "chaturbate.com"], ["Stripchat", "stripchat.com"], ["BongaCams", "bongacams.com"], ["Cam4", "cam4.com"], ["MyFreeCams", "myfreecams.com"]],ST=[["Literotica (stories)", "literotica.com"], ["Soundgasm (audio)", "soundgasm.net"], ["Archive of Our Own (Mature)", "archiveofourown.org"]],GA=[["MangaDex 18+ (in-app reader)", "manga.html"], ["Oglaf (adult fantasy comedy webcomic, free)", "oglaf.com"], ["Menage a 3 (adult webcomic, free)", "ma3comic.com"], ["Hentai Foundry (artist comics and art)", "hentai-foundry.com"], ["Slipshine (free weekly adult comic)", "slipshine.net"], ["GlobalComix (creator comics, some adult)", "globalcomix.com"], ["itch.io adult comics (by artists)", "itch.io/comics"], ["Toomics (adult webtoons)", "toomics.com"], ["Lezhin (adult webtoons)", "lezhinus.com"], ["Tappytoon (mature)", "tappytoon.com"], ["Manytoon (adult webtoons)", "manytoon.com"], ["Webtoon XYZ (adult)", "webtoon.xyz"], ["Toonily (adult manhwa)", "toonily.com"], ["18Lize", "18lize.com"], ["Hiperdex (mature)", "hiperdex.com"], ["Pixiv (R-18, account)", "pixiv.net"], ["FAKKU (licensed hentai)", "fakku.net"], ["Futekiya (BL manga)", "futekiya.com"], ["Comics Valley (Hindi adult)", "comicsvalley.com"], ["Pornhwa", "pornhwa.net"], ["Manhwa18", "manhwa18.cc"], ["Manhwa18.net", "manhwa18.net"], ["ManhwaHentai", "manhwahentai.me"], ["Hentai20", "hentai20.io"], ["HentaiRead", "hentairead.com"], ["Manhwa68", "manhwa68.com"], ["TopToon+ (mature)", "toptoon.net"], ["ManhuaPlus (mature)", "manhuaplus.com"], ["NHentai.xxx (mirror)", "nhentai.xxx"], ["Luscious", "luscious.net"], ["MultPorn", "multporn.net"], ["Myreadingmanga (BL/adult)", "myreadingmanga.info"], ["Doujins.com", "doujins.com"], ["HentaiFox", "hentaifox.com"], ["AsmHentai", "asmhentai.com"], ["TsuMiNo", "tsumino.com"], ["KManga18", "kmanga18.com"], ["Mangago (mature/BL)", "mangago.me"], ["Toonily.me", "toonily.me"], ["WebComicsApp (mature)", "webcomicsapp.com"], ["Comick (18+ filter)", "comick.io"], ["Bato.to (18+ filter)", "bato.to"]];
-/* more official / legal manga, webtoon and comics sources (added once; anything already in a list above is skipped) */
+
+/* ---- Daily quote (mixed themes) + daily hero image, both change once a day, on-device ---- */
+var QUOTES=[
+ ["The secret of getting ahead is getting started.","Mark Twain"],
+ ["Simplicity is the soul of efficiency.","Austin Freeman"],
+ ["What we know is a drop, what we don't know is an ocean.","Isaac Newton"],
+ ["Done is better than perfect.","Sheryl Sandberg"],
+ ["The best way to predict the future is to invent it.","Alan Kay"],
+ ["Focus on being productive instead of busy.","Tim Ferriss"],
+ ["It always seems impossible until it's done.","Nelson Mandela"],
+ ["Quality is not an act, it is a habit.","Aristotle"],
+ ["Your calm mind is the ultimate weapon against your challenges.","Bryant McGill"],
+ ["Small steps every day add up to big results.","Unknown"],
+ ["Discipline is choosing between what you want now and what you want most.","Abraham Lincoln"],
+ ["Make each day your masterpiece.","John Wooden"],
+ ["The computer was born to solve problems that did not exist before.","Bill Gates"],
+ ["Patience and perseverance have a magical effect.","John Quincy Adams"],
+ ["Dream big. Start small. Act now.","Robin Sharma"],
+ ["A year from now you may wish you had started today.","Karen Lamb"],
+ ["Work hard in silence, let success make the noise.","Frank Ocean"],
+ ["Everything you can imagine is real.","Pablo Picasso"],
+ ["Stay hungry, stay foolish.","Steve Jobs"],
+ ["Energy and persistence conquer all things.","Benjamin Franklin"],
+ ["The journey of a thousand miles begins with a single step.","Lao Tzu"],
+ ["Don't watch the clock; do what it does. Keep going.","Sam Levenson"],
+ ["Great things never came from comfort zones.","Unknown"],
+ ["Learning never exhausts the mind.","Leonardo da Vinci"],
+ ["Act as if what you do makes a difference. It does.","William James"]
+];
+function dayNum(){var d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);}
+var qi=dayNum()%QUOTES.length, q=QUOTES[qi];
+document.getElementById('quote').textContent='\u201C'+q[0]+'\u201D';
+document.getElementById('qauthor').textContent='\u2014 '+q[1];
+
+/* Hero image: try a fresh daily web photo; if it fails/slow, keep the built-in gradient.
+   Offline-safe: the gradient is already applied via CSS, so a failed fetch loses nothing. */
+var GRADS=[
+ 'linear-gradient(145deg,#26304a,#141a2b)','linear-gradient(145deg,#3a2740,#17121f)',
+ 'linear-gradient(145deg,#1f3a34,#0f1f1c)','linear-gradient(145deg,#402a24,#1d1512)',
+ 'linear-gradient(145deg,#2a2f4a,#15131f)','linear-gradient(145deg,#143a46,#0c1c22)',
+ 'linear-gradient(145deg,#3a3320,#1c1810)'];
+var hero=document.getElementById('hero');
+hero.style.backgroundImage=GRADS[dayNum()%GRADS.length];   // offline default, instant
 (function(){
- var have={};D.forEach(function(c){c[1].forEach(function(x){have[String(x[1]).replace(/^www\./,'')]=1})});
- function add(name,list){var l=list.filter(function(x){var k=x[1].replace(/^www\./,'');if(have[k])return false;have[k]=1;return true});if(l.length)D.push([name,l])}
- add("Free to read: official manga & webtoons",[["MANGA Plus (Shueisha)","mangaplus.shueisha.co.jp"],["VIZ Shonen Jump (latest chapters free)","viz.com/shonenjump"],["K MANGA (Kodansha)","kmanga.kodansha.com"],["Azuki (free chapters)","azuki.co"],["INKR Comics","comics.inkr.com"],["Comikey","comikey.com"],["Manga UP! Global","global.manga-up.com"],["Tapas","tapas.io"],["WEBTOON Canvas","webtoons.com/en/canvas"],["Toomics (free episodes)","toomics.com"],["Shonen Jump+ (JP)","shonenjumpplus.com"],["ComicWalker (JP)","comic-walker.com"],["pixiv Comic (JP)","comic.pixiv.net"],["LINE Manga (JP)","manga.line.me"],["Piccoma (JP)","piccoma.com"],["Comic Days (JP)","comic-days.com"],["Sunday Webry (JP)","sundaywebry.com"],["Magazine Pocket (JP)","pocket.shonenmagazine.com"],["Tonari no Young Jump (JP)","tonarinoyj.jp"],["Manga Cross (JP)","mangacross.jp"],["Naver Webtoon (KR)","comic.naver.com"],["KakaoPage (KR)","page.kakao.com"],["Tencent Comics (CN)","ac.qq.com"],["Kuaikan (CN)","kuaikanmanhua.com"],["Bilibili Manga (CN)","manga.bilibili.com"]]);
- add("Free to read: comics & webcomics",[["GlobalComix (free titles)","globalcomix.com"],["GoComics","gocomics.com"],["Comics Kingdom","comicskingdom.com"],["Tinyview","tinyview.com"],["Hiveworks webcomics","hiveworks.com"],["ComicFury","comicfury.com"],["The Duck Webcomics","theduckwebcomics.com"],["xkcd","xkcd.com"],["Digital Comic Museum (old comics, free)","digitalcomicmuseum.com"],["Comic Book Plus (old comics, free)","comicbookplus.com"],["Internet Archive comics","archive.org/details/comics"],["Pratilipi Comics (Hindi, free)","pratilipi.com/comics"],["Hoopla (free with a library card)","hoopladigital.com"]]);
- add("Stores - PAID official manga & comics",[["Raj Comics store (paid)","rajcomics.shop"],["Amar Chitra Katha (paid)","amarchitrakatha.com"],["Tinkle (paid)","tinkle.in"],["Bullseye Press (paid)","bullseyepress.in"],["Graphic India","graphicindia.com"],["Marvel Unlimited (paid)","marvel.com/comics"],["DC Universe Infinite (paid)","dcuniverseinfinite.com"],["Dark Horse Digital (paid)","digital.darkhorse.com"],["Image Comics","imagecomics.com"],["IDW Publishing","idwpublishing.com"],["BOOM! Studios","boom-studios.com"],["Archie Comics","archiecomics.com"],["Dynamite","dynamite.com"],["Valiant","valiantentertainment.com"],["2000 AD","2000ad.com"],["Kindle comics (paid)","amazon.com/comics"],["Cinebook","cinebook.co.uk"],["BookWalker Global (paid)","global.bookwalker.jp"],["MangaPlaza (paid)","mangaplaza.com"],["Renta! (paid)","ebookrenta.com"],["Coolmic (paid)","coolmic.me"],["J-Novel Club (paid)","j-novel.club"],["Kodansha US","kodansha.us"],["Yen Press","yenpress.com"],["Seven Seas","sevenseasentertainment.com"],["Square Enix Manga","square-enix-books.com"],["TOKYOPOP","tokyopop.com"],["Crunchyroll Manga (paid)","crunchyroll.com/manga"],["Ridibooks (KR, paid)","ridibooks.com"],["Bomtoon (KR, paid)","bomtoon.com"],["Delitoon (FR, paid)","delitoon.com"],["Izneo (paid)","izneo.com"]]);
- add("More official webtoon & manga apps (free chapters)",[["LINE Webtoon","webtoons.com"],["Tapas","tapas.io"],["Tappytoon","tappytoon.com"],["Pocket Comics","pocketcomics.com"],["Manta","manta.net"],["Lezhin","lezhinus.com"],["Webcomics app","webcomicsapp.com"],["MangaDex (free, community)","mangadex.org"],["Bato.to (free, community)","bato.to"],["Comick (free, community)","comick.io"],["Cubari","cubari.moe"]]);
+ /* one fresh photo per day, cached by the webview; keyed by day so it changes daily */
+ var url='https://picsum.photos/seed/vp'+dayNum()+'/800/600';
+ var img=new Image();
+ var done=false, to=setTimeout(function(){if(!done)img.src='';},6000); /* give up after 6s, keep gradient */
+ img.onload=function(){done=true;clearTimeout(to);hero.style.backgroundImage="linear-gradient(180deg,rgba(13,13,20,.1),rgba(13,13,20,.5)),url('"+url+"')";};
+ img.onerror=function(){done=true;clearTimeout(to);/* keep gradient */};
+ img.src=url;
 })();
-function sec(n,l,cls,open){var d=document.createElement('details');if(cls)d.className=cls;if(open)d.open=true;var h='<summary>'+n+'</summary><div class="g">';l.forEach(function(x){h+='<a href="https://'+x[1]+'">'+x[0]+'</a>'});d.innerHTML=h+'</div>';document.getElementById('c').appendChild(d)}
-/* build default category list (normal + 18+), then let the user edit/sort/delete and save it */
-var DEFAULT=D.map(function(c){return {n:c[0],a:false,s:c[1].map(function(x){return {t:x[0],u:x[1]}})}});
-[['18+ Adult tube sites (adults only)',AD],['18+ Live cams (adults only)',CM],['18+ Stories and audio (adults only)',ST],['18+ Adult comics and art (adults only)',GA]].forEach(function(p){DEFAULT.push({n:p[0],a:true,s:p[1].map(function(x){return {t:x[0],u:x[1]}})})});
-/* Persist the edited site list in native app prefs (survives app updates), falling back to localStorage. */
-function catsRaw(){try{var n=VPApp.prefGet('cats');if(n)return n}catch(e){}try{return localStorage.getItem('vp_cats')||''}catch(e){return ''}}
-function loadCats(){try{var v=JSON.parse(catsRaw());if(v&&v.length)return mergeNew(v)}catch(e){}return JSON.parse(JSON.stringify(DEFAULT));}
-/* one-time, non-destructive: add any brand-new default SITES into the user's matching category, and append new categories, without undoing their deletions of old ones */
-function mergeNew(v){try{
- var ver=VPApp.prefGet('catsver')||'';if(ver==='v8')return v;
- /* v7: the two mixed lists from the last update are replaced by clear Free / Paid lists */
- v=v.filter(function(c){return c.n!=='Official manga & webtoons (legal, many free chapters)'&&c.n!=='Comics: Western, Indian and webcomics (legal)'});
- DEFAULT.forEach(function(dc){var ex=v.filter(function(c){return c.n===dc.n})[0];
-  if(!ex){v.push(JSON.parse(JSON.stringify(dc)));return}
-  dc.s.forEach(function(ds){if(!ex.s.some(function(s){return s.u===ds.u}))ex.s.push({t:ds.t,u:ds.u})});
- });
- try{VPApp.prefSet('catsver','v8')}catch(e){}saveCats(v);
-}catch(e){}return v;}
-function saveCats(c){var s=JSON.stringify(c);try{VPApp.prefSet('cats',s)}catch(e){}try{localStorage.setItem('vp_cats',s)}catch(e){}}
-var CATS=loadCats(), EDIT=false;
-var cEl=document.getElementById('c');
-function render(){
- cEl.innerHTML='';
- var bar=document.createElement('div');bar.style.cssText='max-width:560px;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end';
- var eb=document.createElement('button');eb.textContent=EDIT?'Done':'Edit list';eb.style.cssText='background:'+(EDIT?'#FFC233':'#1f1f27')+';color:'+(EDIT?'#fff':'#FFC233')+';border:0;border-radius:10px;padding:9px 14px;font-size:13px';eb.onclick=function(){EDIT=!EDIT;render()};
- bar.appendChild(eb);
- if(EDIT){var ab=document.createElement('button');ab.textContent='+ Category';ab.style.cssText='background:#2a3a2a;color:#9f9;border:0;border-radius:10px;padding:9px 14px;font-size:13px';ab.onclick=function(){var n=prompt('New category name');if(n){CATS.push({n:n,a:false,s:[]});saveCats(CATS);render()}};bar.appendChild(ab);
-  var rb=document.createElement('button');rb.textContent='Reset';rb.style.cssText='background:#3a2a2a;color:#f99;border:0;border-radius:10px;padding:9px 14px;font-size:13px';rb.onclick=function(){if(confirm('Reset the whole list to defaults?')){CATS=JSON.parse(JSON.stringify(DEFAULT));saveCats(CATS);render()}};bar.appendChild(rb);}
- cEl.appendChild(bar);
- CATS.forEach(function(c,ci){
-  var d=document.createElement('details');if(c.a)d.className='a';if(ci===0&&!EDIT)d.open=true;if(EDIT)d.open=true;
-  var sm=document.createElement('summary');sm.textContent=c.n;d.appendChild(sm);
-  var g=document.createElement('div');g.className='g';
-  if(EDIT){
-   var ctrl=document.createElement('div');ctrl.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px';
-   ctrl.innerHTML='';
-   [['\u2191',function(){if(ci>0){var t=CATS[ci-1];CATS[ci-1]=CATS[ci];CATS[ci]=t;saveCats(CATS);render()}}],
-    ['\u2193',function(){if(ci<CATS.length-1){var t=CATS[ci+1];CATS[ci+1]=CATS[ci];CATS[ci]=t;saveCats(CATS);render()}}],
-    ['Rename',function(){var n=prompt('Category name',c.n);if(n){c.n=n;saveCats(CATS);render()}}],
-    ['+ Site',function(){var t=prompt('Site name');if(!t)return;var u=prompt('Site address (e.g. example.com)');if(!u)return;c.s.push({t:t,u:u.replace(/^https?:\/\//,'')});saveCats(CATS);render()}],
-    ['Delete category',function(){if(confirm('Delete "'+c.n+'"?')){CATS.splice(ci,1);saveCats(CATS);render()}}]
-   ].forEach(function(b){var x=document.createElement('button');x.textContent=b[0];x.style.cssText='background:#262635;color:#cdd;border:0;border-radius:8px;padding:6px 10px;font-size:12px';x.onclick=b[1];ctrl.appendChild(x)});
-   g.appendChild(ctrl);
-  }
-  c.s.forEach(function(site,si){
-   if(EDIT){
-    var row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:4px;margin:3px 0';
-    var lab=document.createElement('span');lab.textContent=site.t;lab.style.cssText='flex:1;font-size:13px;color:#ddd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    row.appendChild(lab);
-    [['\u2191',function(){if(si>0){var t=c.s[si-1];c.s[si-1]=c.s[si];c.s[si]=t;saveCats(CATS);render()}}],
-     ['\u2193',function(){if(si<c.s.length-1){var t=c.s[si+1];c.s[si+1]=c.s[si];c.s[si]=t;saveCats(CATS);render()}}],
-     ['\u270E',function(){var t=prompt('Name',site.t);if(t===null)return;var u=prompt('Address',site.u);if(u===null)return;site.t=t;site.u=u.replace(/^https?:\/\//,'');saveCats(CATS);render()}],
-     ['\u2715',function(){c.s.splice(si,1);saveCats(CATS);render()}]
-    ].forEach(function(b){var x=document.createElement('button');x.textContent=b[0];x.style.cssText='background:#1f1f27;color:#FFC233;border:0;border-radius:7px;padding:5px 9px;font-size:13px';x.onclick=b[1];row.appendChild(x)});
-    g.appendChild(row);
-   } else {
-    var a=document.createElement('a');a.href=/^https?:/.test(site.u)?site.u:'https://'+site.u;a.textContent=site.t;g.appendChild(a);
-   }
-  });
-  d.appendChild(g);cEl.appendChild(d);
- });
-}
-render();
 </script></body></html>

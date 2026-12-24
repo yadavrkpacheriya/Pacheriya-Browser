@@ -3631,7 +3631,7 @@ public class MainActivity extends Activity {
         });
         gridHead(box, "Library");
         gridGroup(pop, box, new Object[][]{
-            {"\uD83D\uDCD1", "Bookmarks", 7}, {"\uD83D\uDD53", "History", 8}, {"\u2B07", "Downloads", 12}
+            {"\uD83C\uDF10", "Sites", 35}, {"\uD83D\uDCD1", "Bookmarks", 7}, {"\uD83D\uDD53", "History", 8}, {"\u2B07", "Downloads", 12}
         });
         gridHead(box, "Video & tools");
         gridGroup(pop, box, new Object[][]{
@@ -3884,6 +3884,9 @@ public class MainActivity extends Activity {
                 } else toast("Open a web page first");
                 break;
             }
+            case 35: // Sites & categories page
+                if (cur != null) cur.wv.loadUrl("file:///android_asset/sites.html");
+                break;
         }
     }
 

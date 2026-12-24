@@ -34,13 +34,19 @@ function renderActive(){
  var a=document.getElementById('active');
  var live=tasks.filter(function(t){return t.state!=='done'&&t.state!=='cancelled'});
  if(!live.length){a.innerHTML='';return}
- a.innerHTML='<div style="font-size:13px;color:#FFC233;margin:4px 2px 8px">Active downloads</div>';
+ a.innerHTML='<div style="font-size:13px;color:#FFC233;margin:4px 2px 8px;font-weight:600">Active downloads</div>';
+ function spd(b){b=+b||0;return b>1048576?(b/1048576).toFixed(1)+' MB/s':b>1024?(b/1024).toFixed(0)+' KB/s':b+' B/s';}
+ function eta(s){s=+s;if(s<0)return '';if(s>3600)return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';if(s>60)return Math.floor(s/60)+'m '+(s%60)+'s';return s+'s';}
  live.forEach(function(t){
   var pct=t.total?Math.floor(t.done*100/t.total):0;
-  var d=document.createElement('div');d.style.cssText='background:#16161f;border-radius:10px;padding:10px 12px;margin-bottom:8px';
-  d.innerHTML='<div style="font-size:13px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(t.name||'file').replace(/</g,'&lt;')+'</div>'+
-   '<div style="height:6px;background:#2a2a33;border-radius:3px;margin:7px 0;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#FFC233"></div></div>'+
-   '<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#9aa"><span style="flex:1">'+mbA(t.done)+' / '+mbA(t.total)+' · '+pct+'% · '+t.state+'</span></div>';
+  var running=t.state==='running';
+  var d=document.createElement('div');d.style.cssText='background:#16161f;border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:12px 14px;margin-bottom:10px';
+  var right=running&&t.speed>0?'<span style="color:#FFC233;font-weight:600">'+spd(t.speed)+'</span>':'<span style="color:#9aa">'+t.state+'</span>';
+  d.innerHTML='<div style="display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:14px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(t.name||'file').replace(/</g,'&lt;')+'</div>'+right+'</div>'+
+   '<div style="height:8px;background:#2a2a33;border-radius:4px;margin:9px 0;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#F0A81C,#FFCF5A);border-radius:4px;transition:width .4s"></div></div>'+
+   '<div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#9aa"><span style="flex:1">'+mbA(t.done)+' / '+mbA(t.total)+' · '+pct+'%</span>'+
+   (t.parts>1?'<span title="parallel connections">\u26A1 '+t.parts+' conn</span>':'')+
+   (running&&t.eta>=0?'<span>'+eta(t.eta)+' left</span>':'')+'</div>';
   var row=document.createElement('div');row.style.cssText='display:flex;gap:8px;margin-top:8px';
   function btn(lbl,fn){var b=document.createElement('button');b.textContent=lbl;b.style.cssText='flex:1;background:#2a2a33;color:#fff;border:0;border-radius:8px;padding:8px;font-size:13px';b.onclick=fn;return b}
   if(t.state==='paused'||t.state==='queued')row.appendChild(btn('Resume',function(){try{VPApp.dlResume(t.id)}catch(e){}renderActive()}));

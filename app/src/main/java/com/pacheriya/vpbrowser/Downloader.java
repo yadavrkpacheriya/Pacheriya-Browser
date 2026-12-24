@@ -45,6 +45,9 @@ final class Downloader {
         int notifId;
         java.io.File out;
         long[] cs, ce, cp;   // per-part start / end / next-byte position, so a resume continues every part exactly where it stopped
+        int parts;           // how many parallel connections this task uses
+        volatile long speed; // bytes/sec, updated each sampling tick (for the Downloads UI)
+        long spTs, spDone;   // last speed-sample time + bytes, to compute the rate
     }
     static final java.util.LinkedHashMap<String, Task> TASKS = new java.util.LinkedHashMap<>();
     private static final java.util.concurrent.atomic.AtomicInteger ACTIVE = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -102,8 +105,17 @@ final class Downloader {
         for (Task t : TASKS.values()) {
             if (!first) b.append(","); first = false;
             String st = t.finished ? "done" : t.cancelled ? "cancelled" : t.paused ? "paused" : t.running ? "running" : "queued";
+            // sample speed since the last poll (the UI polls ~1/sec)
+            long now = System.currentTimeMillis();
+            if (t.running && !t.paused) {
+                if (t.spTs > 0) { long dt = now - t.spTs; if (dt >= 400) { t.speed = Math.max(0, (t.done - t.spDone) * 1000 / dt); t.spTs = now; t.spDone = t.done; } }
+                else { t.spTs = now; t.spDone = t.done; }
+            } else { t.speed = 0; t.spTs = now; t.spDone = t.done; }
+            long eta = (t.speed > 0 && t.total > t.done) ? (t.total - t.done) / t.speed : -1;
             b.append("{\"id\":\"").append(t.id).append("\",\"name\":").append(org.json.JSONObject.quote(t.name == null ? "" : t.name))
              .append(",\"done\":").append(t.done).append(",\"total\":").append(t.total)
+             .append(",\"speed\":").append(t.speed).append(",\"parts\":").append(t.parts)
+             .append(",\"eta\":").append(eta)
              .append(",\"state\":\"").append(st).append("\"}");
         }
         return b.append("]").toString();
@@ -209,10 +221,11 @@ final class Downloader {
                 if (t.cs == null) {
                     long chunk = (t.total + N - 1) / N;
                     int cnt = (int) ((t.total + chunk - 1) / chunk);
-                    t.cs = new long[cnt]; t.ce = new long[cnt]; t.cp = new long[cnt];
+                    t.cs = new long[cnt]; t.ce = new long[cnt]; t.cp = new long[cnt]; t.parts = cnt;
                     for (int i = 0; i < cnt; i++) { t.cs[i] = i * chunk; t.ce[i] = Math.min(t.total - 1, t.cs[i] + chunk - 1); t.cp[i] = t.cs[i]; }
                     t.done = 0;
                 }
+                if (t.cs != null) t.parts = t.cs.length;   // for the Downloads UI (resumed tasks too)
                 final java.util.concurrent.atomic.AtomicBoolean fail = new java.util.concurrent.atomic.AtomicBoolean(false);
                 pool = java.util.concurrent.Executors.newFixedThreadPool(Math.min(t.cs.length, 32));
                 List<java.util.concurrent.Future<?>> fs = new ArrayList<java.util.concurrent.Future<?>>();

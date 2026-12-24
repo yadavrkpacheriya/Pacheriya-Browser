@@ -160,7 +160,7 @@ final class WarpTunnel {
             + "\n[Peer]\n"
             + "PublicKey = " + peer + "\n"
             + "AllowedIPs = 0.0.0.0/0, ::/0\n"
-            + "Endpoint = " + WARP_ENDPOINT + "\n"
+            + "Endpoint = " + WARP_ENDPOINTS[0] + "\n"
             + "PersistentKeepalive = 25\n";
     }
 }

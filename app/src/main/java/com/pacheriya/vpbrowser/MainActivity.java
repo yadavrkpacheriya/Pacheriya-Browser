@@ -1117,6 +1117,7 @@ public class MainActivity extends Activity {
                 // error page instead of retrying the real site. So skip the URL update for
                 // data: pages, but still run the rest of the page-start cleanup below.
                 if (u == null || !u.startsWith("data:")) t.url = u;
+                if (u != null && u.startsWith("http")) maybeAutoTunnel(u);   // auto-tunnel for ISP-blocked sites
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
                 if (u != null && !u.startsWith("http")) t.pageHost = null;   // own page / file: no "previous site" for the redirect guard
@@ -2100,6 +2101,40 @@ public class MainActivity extends Activity {
     // so the card opens the installed VPN app (or its Play Store page to install it) and shows ON while any VPN is active.
     // 15 Dec: built-in Secure tunnel (Cloudflare WARP over WireGuard) - only this browser's traffic, no other app needed
     private static final int REQ_TUNNEL = 7311;
+
+    // Hosts India's ISPs commonly block with a connection-reset. Opening one of these
+    // with the tunnel off just fails, so we auto-turn-on the Secure tunnel first.
+    private static final String[] GEO_BLOCKED = {
+        "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com",
+        "youporn.com", "spankbang.com", "tnaflix.com", "hclips.com", "txxx.com",
+        "1337x.to", "thepiratebay.org", "yts.mx", "rarbg.to"
+    };
+    private boolean isGeoBlocked(String url) {
+        try {
+            String h = Uri.parse(url).getHost(); if (h == null) return false; h = h.toLowerCase();
+            for (String b : GEO_BLOCKED) if (h.equals(b) || h.endsWith("." + b)) return true;
+        } catch (Throwable e) {}
+        return false;
+    }
+    private long lastAutoTunnel = 0;
+    // If the destination is a known ISP-blocked site and the tunnel is off, turn it on
+    // automatically, then reload the page once it's up. Returns true if it kicked in.
+    private boolean maybeAutoTunnel(final String url) {
+        try {
+            if (!sp.getBoolean("autotunnel", true)) return false;      // user can disable this
+            if (!isGeoBlocked(url)) return false;
+            if (WarpTunnel.isUp(this)) return false;                    // already on
+            if (System.currentTimeMillis() - lastAutoTunnel < 8000) return false;  // don't loop
+            lastAutoTunnel = System.currentTimeMillis();
+            toast("This site is blocked on normal networks — turning on the Secure tunnel…");
+            toggleTunnel(true);
+            // reload the page a moment after the tunnel comes up
+            ui.postDelayed(new Runnable() { public void run() {
+                if (cur != null && WarpTunnel.isUp(MainActivity.this)) cur.wv.loadUrl(url);
+            } }, 3500);
+            return true;
+        } catch (Throwable e) { return false; }
+    }
 
     private void toggleTunnel(boolean on) {
         if (!on) { startTunnel(false); return; }

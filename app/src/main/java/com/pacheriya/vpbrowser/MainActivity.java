@@ -2111,6 +2111,7 @@ public class MainActivity extends Activity {
                 }
             }
             final String m = msg; final boolean good = ok;
+            if (good) { if (on) TunnelGuard.start(MainActivity.this); else TunnelGuard.stop(MainActivity.this); }
             ui.post(new Runnable() { public void run() { toast(m); if (good && on && cur != null) cur.wv.reload(); } });
         } }).start();
     }
@@ -4015,17 +4016,6 @@ public class MainActivity extends Activity {
         stopTunnelOnExit();
         for (Tab t : tabs) { try { t.wv.destroy(); } catch (Exception e) { /* ignore */ } }
         super.onDestroy();
-    }
-
-    // When the browser is swiped away from recents, Android often skips onDestroy -
-    // so tear the tunnel down here too. The WARP tunnel is only ever for this
-    // browser; closing the browser must drop it so the phone's VPN key icon goes
-    // away and every other app is on its normal connection.
-    @Override public void onTaskRemoved(Intent root) {
-        // Synchronous: the process is about to die, a background thread may not finish.
-        // Bringing the tunnel DOWN is a quick local state change (no network needed).
-        try { if (WarpTunnel.isUp(this)) WarpTunnel.set(this, sp, false); } catch (Throwable e) { /* ignore */ }
-        super.onTaskRemoved(root);
     }
 
     private void stopTunnelOnExit() {

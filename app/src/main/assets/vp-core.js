@@ -215,16 +215,37 @@
             if (r.height >= 120 || (box.parentElement && box.parentElement.getBoundingClientRect().height >= 180)) break;
             box = box.parentElement; hops++;
           }
-          if (box && box !== document.body && box !== document.documentElement) {
-            box.style.setProperty('display', 'none', 'important');
-          } else {
-            el.style.setProperty('display', 'none', 'important');
-          }
+          var target = (box && box !== document.body && box !== document.documentElement) ? box : el;
+          target.style.setProperty('display', 'none', 'important');
+          // The "AD" badge / notice often sits just ABOVE or BELOW a big empty
+          // reserved slot (an iframe or placeholder div). Hide a large empty
+          // sibling next to it too, so no blank ad gap is left behind.
+          hideEmptySibling(target.previousElementSibling);
+          hideEmptySibling(target.nextElementSibling);
+          var p = target.parentElement;
+          if (p) { hideEmptySibling(p.previousElementSibling); hideEmptySibling(p.nextElementSibling); }
         }
       } catch (e) {}
     }
+    function hideEmptySibling(s) {
+      if (!s || s.nodeType !== 1) return;
+      try {
+        var r = s.getBoundingClientRect();
+        if (r.height < 120) return;                       // only big reserved slots
+        var txt = (s.textContent || '').trim();
+        var hasImg = s.querySelector('img,video,canvas');
+        var isFrame = /^(iframe|ins)$/i.test(s.tagName) || s.querySelector('iframe,ins');
+        // empty-ish (no real text, no real media) OR an obvious ad frame → hide it
+        if (isFrame || (txt.length < 24 && !hasImg)) s.style.setProperty('display', 'none', 'important');
+      } catch (e) {}
+    }
     document.addEventListener('DOMContentLoaded', killAdBoxes);
+    // Timed passes for the first load, then keep catching lazy-loaded ads on
+    // scroll (wtr-lab and most novel/news sites inject ads as you scroll down).
     var an = 0, ai = setInterval(function () { killAdBoxes(); if (++an > 10) clearInterval(ai); }, 1500);
+    var sct = 0; window.addEventListener('scroll', function () {
+      if (sct) return; sct = setTimeout(function () { sct = 0; killAdBoxes(); }, 400);
+    }, { passive: true });
   } catch (e) {}
   /* 0. speed: warm connections to the sites this page used last time, and prefetch a link when it is touched */
   try {

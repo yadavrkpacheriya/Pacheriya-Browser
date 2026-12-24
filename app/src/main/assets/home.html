@@ -4,11 +4,18 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;padding:0;-webkit-tap-highlight-color:transparent}
 /* Hero */
-.hero{position:relative;min-height:46vh;display:flex;flex-direction:column;justify-content:flex-end;
-  padding:22px 18px 26px;background-size:cover;background-position:center;
-  background-image:linear-gradient(145deg,#26304a,#141a2b);transition:background-image .4s}
-.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,13,20,.15) 0%,rgba(13,13,20,.35) 55%,rgba(13,13,20,.96) 100%)}
+.hero{position:relative;min-height:52vh;display:flex;flex-direction:column;justify-content:flex-end;
+  padding:22px 18px 30px;background-size:cover;background-position:center;
+  background-image:linear-gradient(145deg,#2a3356,#141a2b);transition:background-image .4s}
+/* richer color treatment: a warm gold glow top-right + a deep readable fade to the app bg,
+   plus a faint accent wash so the photo's colors feel intentional, not muted */
+.hero:after{content:"";position:absolute;inset:0;background:
+  radial-gradient(130% 80% at 85% 0%,rgba(255,194,51,.22),transparent 55%),
+  linear-gradient(180deg,rgba(13,13,20,.05) 0%,rgba(13,13,20,.28) 50%,rgba(13,13,20,.80) 82%,var(--bg) 100%)}
 .hero>*{position:relative;z-index:1}
+/* the daily photo lives on its own layer so colors can be graded without blurring the text */
+#herobg{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;
+  opacity:0;transition:opacity .5s;filter:saturate(1.2) contrast(1.07) brightness(1.03)}
 .logo{width:46px;height:46px;display:flex;align-items:center;justify-content:center;border-radius:14px;
   background:linear-gradient(145deg,#FFCF5A,#E79A12);color:#1a1205;font-weight:800;font-size:24px;
   box-shadow:0 6px 20px rgba(0,0,0,.35);margin-bottom:auto}
@@ -31,6 +38,7 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple
 </style></head>
 <body>
 <div class="hero" id="hero">
+  <div id="herobg"></div>
   <div class="logo">P</div>
   <p class="quote" id="quote">Loading…</p>
   <div class="qa" id="qauthor"></div>
@@ -118,11 +126,16 @@ var GRADS=[
 var hero=document.getElementById('hero');
 hero.style.backgroundImage=GRADS[dayNum()%GRADS.length];   // offline default, instant
 (function(){
- /* one fresh photo per day, cached by the webview; keyed by day so it changes daily */
- var url='https://picsum.photos/seed/vp'+dayNum()+'/800/600';
+ /* one fresh photo per day, at the phone's real resolution (crisp, not blurry) */
+ var dpr=Math.min(window.devicePixelRatio||2,3);
+ var w=Math.round((window.innerWidth||412)*dpr), h=Math.round((window.innerHeight||820)*0.56*dpr);
+ if(w>1600)w=1600; if(h>1600)h=1600;
+ var url='https://picsum.photos/seed/vp'+dayNum()+'/'+w+'/'+h;
  var img=new Image();
- var done=false, to=setTimeout(function(){if(!done)img.src='';},6000); /* give up after 6s, keep gradient */
- img.onload=function(){done=true;clearTimeout(to);hero.style.backgroundImage="linear-gradient(180deg,rgba(13,13,20,.1),rgba(13,13,20,.5)),url('"+url+"')";};
+ var done=false, to=setTimeout(function(){if(!done)img.src='';},7000); /* give up, keep gradient */
+ img.onload=function(){done=true;clearTimeout(to);
+   /* crisp, color-graded photo as its own fixed background layer behind the content */
+   var bg=document.getElementById('herobg'); bg.style.backgroundImage="url('"+url+"')"; bg.style.opacity='1';};
  img.onerror=function(){done=true;clearTimeout(to);/* keep gradient */};
  img.src=url;
 })();

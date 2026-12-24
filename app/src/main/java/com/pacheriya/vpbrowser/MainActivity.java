@@ -616,12 +616,34 @@ public class MainActivity extends Activity {
         content.addView(dlPanel, dol);
         navBar = new LinearLayout(this);
         navBar.setOrientation(LinearLayout.HORIZONTAL);
-        navBar.setBackgroundColor(0xFF16161F);
-        String[] nl = {"\u2039", "\u203A", "\u2302", "\u27F3"};
+        // richer bar: a slightly lifted surface with a hairline top divider (drawn as a
+        // layered background) so the buttons read as a real toolbar, not flat text.
+        {
+            android.graphics.drawable.GradientDrawable topLine = new android.graphics.drawable.GradientDrawable();
+            topLine.setColor(0x14FFFFFF);
+            android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
+            fill.setColor(0xFF14141C);
+            android.graphics.drawable.LayerDrawable bar = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{ topLine, fill });
+            bar.setLayerInset(1, 0, dp(1), 0, 0);   // 1px divider shows at the very top
+            navBar.setBackground(bar);
+        }
+        // clearer, heavier glyphs: bold chevrons, a filled house, a round refresh arrow
+        String[] nl = {"\u276E", "\u276F", "\u2302", "\u21BB"};
         for (int ni = 0; ni < nl.length; ni++) {
             final int nid2 = ni;
             TextView nb = iconBtn(nl[ni]);
-            nb.setTextSize(nid2 == 3 ? 24 : 30);
+            nb.setTextSize(nid2 == 2 ? 26 : nid2 == 3 ? 26 : 22);
+            nb.setTypeface(nb.getTypeface(), android.graphics.Typeface.BOLD);
+            // touch feedback: a subtle rounded highlight when pressed
+            android.graphics.drawable.StateListDrawable sld = new android.graphics.drawable.StateListDrawable();
+            android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
+            pressed.setColor(0x1AFFC233); pressed.setCornerRadius(dp(12));
+            sld.addState(new int[]{ android.R.attr.state_pressed }, pressed);
+            sld.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0x00000000));
+            nb.setBackground(sld);
+            nb.setTextColor(0xFFE8E8EE);                // brighter than before
+            nb.setPadding(0, 0, 0, dp(2));
             nb.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (cur == null) return;
@@ -642,7 +664,7 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-            navBar.addView(nb, new LinearLayout.LayoutParams(0, dp(46), 1f));
+            navBar.addView(nb, new LinearLayout.LayoutParams(0, dp(52), 1f));
         }
         main.addView(navBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(main, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

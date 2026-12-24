@@ -41,10 +41,14 @@ function chKey(id){return id+'|'+lang}
 function saveChc(){clearTimeout(chT);chT=setTimeout(function(){var k=Object.keys(CHC);if(k.length>800){k.sort(function(a,b){return CHC[a].ts-CHC[b].ts}).slice(0,k.length-600).forEach(function(x){delete CHC[x]})}SV('chc',CHC)},1500)}
 function applyCh(card,n){var mt=card.querySelector('.meta');if(!mt){mt=document.createElement('div');mt.className='meta';card.appendChild(mt)}
  var sp=mt.querySelector('.chn');if(!sp){sp=document.createElement('span');sp.className='chn';sp.style.color='#FFC233';mt.insertBefore(sp,mt.firstChild)}
- sp.textContent=n+' ch';card.style.opacity='';card.style.display=(minCh&&n<minCh)?'none':''}
+ sp.textContent=n+' ch';
+ // Below the chapter filter: don't HIDE the card (that makes the page look empty and
+ // broken) - just dim it and tag it, so you still see the title exists.
+ if(minCh&&n<minCh){card.style.opacity='.45';card.style.display='';if(!card.querySelector('.lowch')){var lc=document.createElement('span');lc.className='lowch';lc.style.cssText='position:absolute;top:6px;right:6px;background:#000a;color:#f99;font-size:10px;padding:2px 5px;border-radius:6px';lc.textContent='<'+minCh+' ch';card.style.position='relative';card.appendChild(lc)}}
+ else{card.style.opacity='';card.style.display='';var ex=card.querySelector('.lowch');if(ex)ex.remove()}}
 function needCount(card,id){var e=CHC[chKey(id)];if(e&&Date.now()-e.ts<86400000){applyCh(card,e.n);return}
  if(minCh)card.style.opacity='.4';cq.push([card,id]);pumpCh()}
-function pumpCh(){while(cRun<3&&cq.length){(function(job){cRun++;
+function pumpCh(){while(cRun<5&&cq.length){(function(job){cRun++;
  api('/manga/'+job[1]+'/aggregate?'+A('translatedLanguage',[lang]),function(j){cRun--;
   if(j&&j.volumes){var n=0,v=j.volumes;Object.keys(v).forEach(function(x){var ch=v[x]&&v[x].chapters;if(ch)n+=Array.isArray(ch)?ch.length:Object.keys(ch).length});
    CHC[chKey(job[1])]={n:n,ts:Date.now()};saveChc();if(job[0].isConnected)applyCh(job[0],n)}
@@ -104,7 +108,7 @@ if(genre)p+='&includedTags%5B%5D='+genre;
 if(status)p+='&status%5B%5D='+status;
 api(p,function(j){var v=$('#v');v.innerHTML='';var h=document.createElement('h2');var lbl=q?'Results for "'+q+'"':(SORTS[sortBy]+(genre?' · '+Object.keys(GENRES).filter(function(k){return GENRES[k]==genre})[0]:'')+(status?' · '+STATS[status]:''));h.textContent=lbl;v.appendChild(h);
  if(q)v.appendChild(otherSites(q));
- if(minCh){var nt=document.createElement('div');nt.style.cssText='font-size:12px;color:#9aa;margin:0 2px 8px';nt.textContent='Showing only titles with '+minCh+'+ chapters in "'+lang+'" (faded cards are still being counted).';v.appendChild(nt)}
+ if(minCh){var nt=document.createElement('div');nt.style.cssText='font-size:12px;color:#9aa;margin:0 2px 8px';nt.textContent='Highlighting titles with '+minCh+'+ chapters in "'+lang+'". Dimmed cards have fewer (or are still being counted). Tap "Any chapters" above to show all equally.';v.appendChild(nt)}
  if(!j||!j.data){v.insertAdjacentHTML('beforeend','<div class="msg">Could not load MangaDex. Try the other sites above.</div>');return}
  if(!j.data.length){v.insertAdjacentHTML('beforeend','<div class="msg">No MangaDex match. Try the other sites above, or another word/language/genre.</div>');return}
  grid(j.data,v);more(p,48,j.total,v)})}

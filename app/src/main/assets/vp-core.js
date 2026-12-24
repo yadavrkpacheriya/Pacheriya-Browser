@@ -359,24 +359,51 @@
     // Rescue lazy-loaded images (Shopify stores, galleries, feeds). Some sites set
     // data-src/data-srcset and rely on a script that WebView may run late or not at
     // all - leaving broken-image icons. Promote the real URL ourselves.
+    function firstFromSrcset(ss) {
+      // pick the LAST (usually largest) candidate url from a srcset string
+      try {
+        var parts = ss.split(','), best = '';
+        for (var i = 0; i < parts.length; i++) { var u = parts[i].trim().split(/\s+/)[0]; if (u) best = u; }
+        return best;
+      } catch (e) { return ''; }
+    }
     function fixLazyImages() {
       try {
-        var imgs = document.querySelectorAll('img'), fixed = 0, broken = 0;
+        var fixed = 0, broken = 0;
+        // 1) <source> inside <picture> (Shopify thumbs often use these)
+        var srcs = document.querySelectorAll('source[data-srcset],source[data-src]');
+        for (var k = 0; k < srcs.length; k++) {
+          var s = srcs[k];
+          var ds = s.getAttribute('data-srcset') || s.getAttribute('data-src');
+          if (ds && !s.getAttribute('srcset')) s.setAttribute('srcset', ds);
+        }
+        // 2) <img>
+        var imgs = document.querySelectorAll('img');
         for (var i = 0; i < imgs.length; i++) {
           var im = imgs[i];
+          var realSet = im.getAttribute('data-srcset') || im.getAttribute('data-lazy-srcset') || im.getAttribute('data-widths-srcset');
           var real = im.getAttribute('data-src') || im.getAttribute('data-original') ||
-                     im.getAttribute('data-lazy-src') || im.getAttribute('data-lazy');
-          var realSet = im.getAttribute('data-srcset') || im.getAttribute('data-lazy-srcset');
+                     im.getAttribute('data-lazy-src') || im.getAttribute('data-lazy') ||
+                     im.getAttribute('data-image') || im.getAttribute('data-echo') ||
+                     im.getAttribute('data-full') || im.getAttribute('data-hi-res-src');
+          // if only a srcset is given, derive a src from it so the <img> actually shows
+          if (!real && realSet) real = firstFromSrcset(realSet);
           var curSrc = im.getAttribute('src') || '';
-          // a real url is waiting in data-*, and src is empty or a placeholder → promote it
-          var placeholder = !curSrc || /^data:|blank|spacer|placeholder|1x1|loading/i.test(curSrc);
-          if (real && placeholder && real !== curSrc) { im.setAttribute('src', real); fixed++; }
+          var placeholder = !curSrc || /^data:|blank|spacer|placeholder|1x1|loading|lazy|grey|gray|transparent/i.test(curSrc) || im.naturalWidth === 1;
           if (realSet && !im.getAttribute('srcset')) { im.setAttribute('srcset', realSet); }
-          if (im.hasAttribute('loading')) im.setAttribute('loading', 'eager');   // force load now
-          // count genuinely broken (loaded attempt but no pixels)
+          if (real && placeholder && real !== curSrc) { im.setAttribute('src', real); fixed++; }
+          // if src exists but failed (broken), and we have any candidate, retry it
+          else if (real && im.complete && im.naturalWidth === 0) { im.setAttribute('src', real); fixed++; }
+          if (im.getAttribute('loading') === 'lazy') im.setAttribute('loading', 'eager');
           if (im.complete && im.naturalWidth === 0 && curSrc && !placeholder) broken++;
         }
-        if (broken >= 3) issue('IMAGES', broken + ' images not loading on this page');
+        // 3) lazy background-images (data-bg / data-background)
+        var bgs = document.querySelectorAll('[data-bg],[data-background],[data-background-image]');
+        for (var j = 0; j < bgs.length; j++) {
+          var el = bgs[j], bg = el.getAttribute('data-bg') || el.getAttribute('data-background') || el.getAttribute('data-background-image');
+          if (bg && !/url\(/i.test(el.style.backgroundImage || '')) el.style.backgroundImage = "url('" + bg + "')";
+        }
+        if (broken >= 3) issue('IMAGES', broken + ' images still not loading on this page');
         return fixed;
       } catch (e) { return 0; }
     }

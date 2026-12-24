@@ -2785,6 +2785,16 @@ public class MainActivity extends Activity {
             if (!own(t.url) || txt == null) return;
             try { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("prompt", txt)); } catch (Throwable e) { /* ignore */ }
         }
+        // Auto-scan logger: each page reports {host,path,hidden,slipped,learned}.
+        // We accumulate per-site totals into TODAY's bucket; it rolls over by date.
+        @JavascriptInterface public void scanLog(String json) {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject(json);
+                String host = o.optString("host", ""); if (host.isEmpty()) return;
+                int hidden = o.optInt("hidden", 0), slipped = o.optInt("slipped", 0);
+                Diag.scan(MainActivity.this, host, hidden, slipped);
+            } catch (Throwable e) { /* ignore */ }
+        }
         @JavascriptInterface public String diag() { return (own(t.url)) ? (lastPageReport.isEmpty() ? "" : lastPageReport + "\n") + Diag.report() : ""; }
         // One-tap share of the report via the Android share sheet (WhatsApp, Gmail, etc.)
         @JavascriptInterface public void diagShare(final String txt) {

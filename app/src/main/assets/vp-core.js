@@ -197,6 +197,38 @@
   try {
     var adWords = /^(ad|ads|advertisement|advertised|sponsored|promoted)$/i;
     var adNote = /(problematic ad\b|report (this )?ad\b|disable (pop ?up|popup) ads|become a contributor|advertis(e|ement)|your ad blocker|whitelist (us|this))/i;
+    // Per-page scan tally for the daily report (hidden = ads we removed,
+    // slipped = ad-network iframes still visible that we could NOT remove).
+    var __vpScan = { hidden: 0, slipped: 0, reported: false };
+    function countSlipped() {
+      try {
+        var adHostRe = /(doubleclick|googlesyndication|adservice|adnxs|adsystem|taboola|outbrain|popads|propellerads|adsterra|exoclick|juicyads|trafficjunky|mgid|revcontent|hilltopads|popcash|clickadu)/i;
+        var frames = document.querySelectorAll('iframe[src],ins[data-ad-client],ins.adsbygoogle'), s = 0;
+        for (var i = 0; i < frames.length; i++) {
+          var f = frames[i]; var src = f.getAttribute('src') || '';
+          var r = f.getBoundingClientRect();
+          if (r.height < 20 || r.width < 20) continue;        // invisible/collapsed = not a shown ad
+          if (f.style.display === 'none' || f.style.visibility === 'hidden') continue;
+          if (adHostRe.test(src) || f.className.indexOf('adsbygoogle') >= 0 || f.hasAttribute('data-ad-client')) s++;
+        }
+        return s;
+      } catch (e) { return 0; }
+    }
+    // Send this page's findings to the native daily log (once per page, after it settles).
+    function reportScan() {
+      try {
+        if (__vpScan.reported || !window.VPApp || !VPApp.scanLog) return;
+        __vpScan.slipped = countSlipped();
+        if (__vpScan.hidden === 0 && __vpScan.slipped === 0) return;   // nothing worth logging
+        __vpScan.reported = true;
+        var learned = 0;
+        try { var lr = (VPApp.sitePre ? VPApp.sitePre(location.hostname) : ''); if (lr) learned = lr.split(';').length; } catch (e) {}
+        VPApp.scanLog(JSON.stringify({
+          host: location.hostname, path: location.pathname,
+          hidden: __vpScan.hidden, slipped: __vpScan.slipped, learned: learned
+        }));
+      } catch (e) {}
+    }
     function killAdBoxes() {
       try {
         var all = document.querySelectorAll('div,section,aside,ins,span,p,a');
@@ -229,6 +261,7 @@
           }
           var target = pick || el;
           target.style.setProperty('display', 'none', 'important');
+          __vpScan.hidden++;                                 // count for the daily report
           // Also hide a big empty reserved slot sitting right next to it.
           hideEmptySibling(target.previousElementSibling);
           hideEmptySibling(target.nextElementSibling);
@@ -294,7 +327,10 @@
     document.addEventListener('DOMContentLoaded', function () { applyLearned(); killAdBoxes(); });
     // Timed passes for the first load, then keep catching lazy-loaded ads on
     // scroll (wtr-lab and most novel/news sites inject ads as you scroll down).
-    var an = 0, ai = setInterval(function () { killAdBoxes(); if (++an > 10) clearInterval(ai); }, 1500);
+    var an = 0, ai = setInterval(function () { killAdBoxes(); if (++an > 10) { clearInterval(ai); reportScan(); } }, 1500);
+    // also report when leaving the page, so a quick visit still gets logged
+    window.addEventListener('pagehide', reportScan, { once: true });
+    setTimeout(reportScan, 6000);   // and after it settles, for long-lived pages
     var sct = 0; window.addEventListener('scroll', function () {
       if (sct) return; sct = setTimeout(function () { sct = 0; killAdBoxes(); }, 400);
     }, { passive: true });

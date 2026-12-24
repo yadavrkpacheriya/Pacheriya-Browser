@@ -58,8 +58,60 @@ final class Diag {
         if (sp == null) return;
         SharedPreferences.Editor e = sp.edit();
         e.putString(KEY, "[]");
-        for (String k : sp.getAll().keySet()) if (k.startsWith("c_")) e.remove(k);
+        for (String k : sp.getAll().keySet()) if (k.startsWith("c_") || k.startsWith("scan_")) e.remove(k);
         e.apply();
+    }
+
+    private static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
+
+    /** Accumulate a page's scan result into TODAY's per-site bucket. Auto-rolls by date;
+        keeps only the last 2 days so it never grows unbounded. */
+    static synchronized void scan(Context c, String host, int hidden, int slipped) {
+        if (sp == null) { init(c); if (sp == null) return; }
+        try {
+            String day = today();
+            String key = "scan_" + day;
+            JSONObject root = new JSONObject(sp.getString(key, "{}"));
+            JSONObject site = root.optJSONObject(host);
+            if (site == null) site = new JSONObject();
+            site.put("blocked", site.optInt("blocked", 0) + hidden);
+            site.put("slipped", site.optInt("slipped", 0) + slipped);
+            site.put("visits", site.optInt("visits", 0) + 1);
+            root.put(host, site);
+            SharedPreferences.Editor e = sp.edit();
+            e.putString(key, root.toString());
+            // prune scan buckets older than yesterday
+            String yday = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(System.currentTimeMillis() - 86400000L));
+            for (String k : sp.getAll().keySet()) {
+                if (k.startsWith("scan_") && !k.equals("scan_" + day) && !k.equals("scan_" + yday)) e.remove(k);
+            }
+            e.apply();
+        } catch (Throwable e) { /* ignore */ }
+    }
+
+    /** Today's auto-scan summary: per-site ads blocked / ads that slipped through. */
+    static synchronized String scanSummary() {
+        if (sp == null) return "";
+        try {
+            JSONObject root = new JSONObject(sp.getString("scan_" + today(), "{}"));
+            if (root.length() == 0) return "";
+            StringBuilder sb = new StringBuilder();
+            sb.append("-- Today's auto-scan (").append(today()).append(") --\n");
+            int tb = 0, ts = 0;
+            java.util.Iterator<String> it = root.keys();
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            while (it.hasNext()) {
+                String h = it.next(); JSONObject s = root.getJSONObject(h);
+                int b = s.optInt("blocked", 0), sl = s.optInt("slipped", 0), v = s.optInt("visits", 0);
+                tb += b; ts += sl;
+                lines.add(h + " — " + b + " ads blocked, " + sl + " slipped through, " + v + " visit(s)");
+            }
+            java.util.Collections.sort(lines);
+            sb.append("Totals: ").append(tb).append(" blocked, ").append(ts).append(" slipped through across ").append(root.length()).append(" site(s)\n");
+            for (String ln : lines) sb.append("  ").append(ln).append("\n");
+            if (ts > 0) sb.append("NOTE: 'slipped through' = ads still showing — send this report so they can be fixed.\n");
+            return sb.append("\n").toString();
+        } catch (Throwable e) { return ""; }
     }
 
     /** Full plain-text report for copy-paste. */
@@ -71,6 +123,8 @@ final class Diag {
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
           .append(" (Android ").append(Build.VERSION.RELEASE).append(")\n");
         sb.append("App build: ").append(BuildBuild.CODE).append("\n\n");
+
+        sb.append(scanSummary());
 
         sb.append("-- Counters --\n");
         int launches = 0, crashes = 0, pageErr = 0, slow = 0, ask = 0;

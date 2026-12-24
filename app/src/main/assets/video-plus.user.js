@@ -607,13 +607,14 @@
   setInterval(function () { var e = $('#vp-st'); if (e && panel.classList.contains('on')) e.textContent = statText(); }, 1000);
 
   /* ---------- live English subtitles (experimental): audio -> Whisper in a worker -> English text ---------- */
-  var sub = null, subSt = 'off';
+  var sub = null, subSt = 'off', __vpSubWatch = null;
   var SUB_WORKER = "import {pipeline,env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';env.allowLocalModels=false;var asr=null;" +
     "self.onmessage=async function(e){var m=e.data;try{if(m.t==='init'){asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-'+m.model,{device:'wasm',dtype:'q8',progress_callback:function(p){if(p.status==='progress')self.postMessage({t:'prog',p:Math.round(p.progress)})}});self.postMessage({t:'ready'});}" +
     "else{var t1=Date.now();var o=await asr(m.a,{task:'translate',return_timestamps:true});self.postMessage({t:'res',t0:m.t0,dur:m.a.length/16000,ms:Date.now()-t1,chunks:o.chunks||[],text:o.text||''});}}catch(err){self.postMessage({t:'err',msg:String((err&&err.message)||err)})}};";
   if (window === window.top) window.__vpSub = function (m) { window.__vpSubH && window.__vpSubH(m); var fr = document.getElementsByTagName('iframe'); for (var q = 0; q < fr.length; q++) { try { fr[q].contentWindow.postMessage({ __vpSubRes: 1, m: m }, '*'); } catch (e) {} } };
   window.addEventListener('message', function (e) { var d = e.data; if (d && d.__vpSubRes && window.__vpSubH) window.__vpSubH(d.m); });
   function subOff(msg) {
+    try { if (__vpSubWatch) { clearTimeout(__vpSubWatch); __vpSubWatch = null; } } catch (e) {}
     // Log real subtitle failures to the daily report (not a plain user turn-off).
     try { if (msg && /block|error|not possible|no internet/i.test(msg) && window.VPApp && VPApp.issueLog) VPApp.issueLog('SUBTITLES', msg); } catch (e) {}
     if (sub) { try { sub.sp.disconnect(); } catch (e) {} try { sub.w.terminate(); } catch (e) {} sub = null; }
@@ -621,8 +622,9 @@
   }
   function subOn(v) {
     if (sub) { subOff(); say('Subtitles off'); return; }
-    if (!boostable(v)) { subSt = 'not possible (site does not let the page read its audio)'; say('Subtitles not possible on this site', 2500); return; }
-    var n; try { n = graph(v); if (AC.state === 'suspended') AC.resume(); } catch (e) { subSt = 'not possible (audio blocked)'; say('Subtitles not possible on this site', 2500); return; }
+    var subFail = function (m) { try { if (window.VPApp && VPApp.issueLog) VPApp.issueLog('SUBTITLES', m); } catch (e) {} };
+    if (!boostable(v)) { subSt = 'not possible (site does not let the page read its audio)'; subFail('turned on but site does not let the page read its audio'); say('Subtitles not possible on this site', 2500); return; }
+    var n; try { n = graph(v); if (AC.state === 'suspended') AC.resume(); } catch (e) { subSt = 'not possible (audio blocked)'; subFail('turned on but audio blocked'); say('Subtitles not possible on this site', 2500); return; }
     var w;
     if (window.VPApp && VPApp.subInit) {
       /* engine runs inside the app itself, so site security rules cannot block it */
@@ -635,13 +637,29 @@
       window.__vpSubH = function (m) { if (w.onmessage) w.onmessage({ data: m }); };
     } else {
       try { w = new Worker(URL.createObjectURL(new Blob([SUB_WORKER], { type: 'text/javascript' })), { type: 'module' }); }
-      catch (e) { subSt = 'blocked by this site security'; say('This site blocks the subtitle engine', 2500); return; }
+      catch (e) { subSt = 'blocked by this site security'; subFail('turned on but engine blocked by site security'); say('This site blocks the subtitle engine', 2500); return; }
     }
     var tr = v.addTextTrack('subtitles', 'AI English', 'en'); tr.mode = 'showing'; tr.__vpLift = true;
     var sp = AC.createScriptProcessor(4096, 1, 1), ratio = AC.sampleRate / 16000, parts = [], len = 0, t0 = 0, busy = false, queue = [], ready = false, capT, run = 0, quiet = 0, lastTx = '', model = S.model || 'base';
     sub = { w: w, sp: sp, v: v, tr: tr }; subSt = 'loading ' + model + ' engine...';
     var cap = $('#vp-cap'), gotCue = false;
-    function show(t) { gotCue = true; cap.textContent = t; cap.style.display = 'block'; clearTimeout(capT); capT = setTimeout(function () { cap.style.display = 'none'; }, 7000); }
+    // ---- subtitle performance logging for the daily report ----
+    var subStartTs = Date.now();
+    function subLog(kind, detail) { try { if (window.VPApp && VPApp.issueLog) VPApp.issueLog(kind, detail); } catch (e) {} }
+    // Watchdog: you turned subtitles ON - did a caption actually appear in time?
+    var subWatch = setTimeout(function () {
+      if (sub && !gotCue && sub.v && !sub.v.paused) {
+        subLog('SUBTITLES', 'turned on but no caption after 20s (status: ' + subSt + ')');
+      }
+    }, 20000);
+    __vpSubWatch = subWatch;
+    function show(t) {
+      if (!gotCue) {   // first caption: record how long it took to start
+        var secs = Math.round((Date.now() - subStartTs) / 1000);
+        clearTimeout(subWatch);
+        if (secs > 12) subLog('SUBTITLES', 'slow to start: first caption after ' + secs + 's');
+      }
+      gotCue = true; cap.textContent = t; cap.style.display = 'block'; clearTimeout(capT); capT = setTimeout(function () { cap.style.display = 'none'; }, 7000); }
     // Until the first real caption appears, show the engine's status in the same
     // box, so captions-on never looks like nothing is happening.
     var statusIv = setInterval(function () {

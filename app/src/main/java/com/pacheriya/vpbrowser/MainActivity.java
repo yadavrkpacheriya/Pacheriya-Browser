@@ -1146,6 +1146,7 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
                 if (!r.isForMainFrame()) return;
                 Diag.log("PAGE_ERROR", String.valueOf(e.getDescription()) + " :: " + r.getUrl());
+                try { String eh = Uri.parse(r.getUrl().toString()).getHost(); Diag.issue(MainActivity.this, "PAGE-FAIL", eh == null ? "" : eh, "didn't load: " + e.getDescription()); } catch (Exception ex) {}
                 if (t.fallback != null && r.getUrl().toString().startsWith("https://")) {
                     String fb = t.fallback;
                     t.fallback = null;
@@ -1207,7 +1208,7 @@ public class MainActivity extends Activity {
             }
 
             @Override public void onPageFinished(WebView v, String u) {
-                if (u.startsWith("http") && t.loadStart > 0) { long ms = System.currentTimeMillis() - t.loadStart; if (ms > 8000) Diag.log("SLOW_PAGE", ms + "ms :: " + u); }
+                if (u.startsWith("http") && t.loadStart > 0) { long ms = System.currentTimeMillis() - t.loadStart; if (ms > 8000) { Diag.log("SLOW_PAGE", ms + "ms :: " + u); try { String sh = Uri.parse(u).getHost(); Diag.issue(MainActivity.this, "SLOW", sh == null ? "" : sh, (ms/1000) + "s to load"); } catch (Exception e) {} } }
                 String ti = v.getTitle();
                 t.title = (ti == null || ti.isEmpty()) ? u : ti;
                 t.fallback = null;
@@ -2106,6 +2107,7 @@ public class MainActivity extends Activity {
                     } catch (Throwable e2) {
                         msg = "Secure tunnel couldn't connect: " + e2.getMessage()
                             + "\nYour network may be blocking it — try again, or use Network → Off.";
+                        Diag.issue(MainActivity.this, "TUNNEL", "", "connect failed: " + e2.getMessage());
                     }
                 } else {
                     msg = "Tunnel could not stop: " + e.getMessage();
@@ -2794,6 +2796,15 @@ public class MainActivity extends Activity {
                 int hidden = o.optInt("hidden", 0), slipped = o.optInt("slipped", 0);
                 Diag.scan(MainActivity.this, host, hidden, slipped);
             } catch (Throwable e) { /* ignore */ }
+        }
+        // A page reports a non-ad problem (slow load, layout black-space, player
+        // slow, subtitles failed, etc.) into today's issue log for the daily report.
+        @JavascriptInterface public void issueLog(String kind, String detail) {
+            try {
+                String h = "";
+                if (t != null && t.url != null) { try { h = Uri.parse(t.url).getHost(); } catch (Exception e) {} }
+                Diag.issue(MainActivity.this, kind, h == null ? "" : h, detail);
+            } catch (Throwable e) {}
         }
         @JavascriptInterface public String diag() { return (own(t.url)) ? (lastPageReport.isEmpty() ? "" : lastPageReport + "\n") + Diag.report() : ""; }
         // One-tap share of the report via the Android share sheet (WhatsApp, Gmail, etc.)

@@ -229,6 +229,31 @@
         }));
       } catch (e) {}
     }
+    // Report non-ad problems into the daily issue log (once each per page).
+    var __vpIssued = {};
+    function issue(kind, detail) {
+      try { if (__vpIssued[kind]) return; __vpIssued[kind] = 1; if (window.VPApp && VPApp.issueLog) VPApp.issueLog(kind, detail || ''); } catch (e) {}
+    }
+    // Black-space / page-width problem: content wider than the screen (sideways
+    // scroll, black band). Check after layout settles.
+    function checkLayout() {
+      try {
+        var de = document.documentElement, b = document.body; if (!de || !b) return;
+        var vw = window.innerWidth || de.clientWidth;
+        var sw = Math.max(de.scrollWidth, b.scrollWidth);
+        if (vw > 0 && sw > vw + 24) issue('LAYOUT', 'page ' + sw + 'px wider than screen ' + vw + 'px (black side / sideways scroll)');
+      } catch (e) {}
+    }
+    // Player problems: a <video> that stalls (slow response) or has no subtitles.
+    function checkPlayer() {
+      try {
+        var vids = document.getElementsByTagName('video'); if (!vids.length) return;
+        for (var i = 0; i < vids.length; i++) {
+          var v = vids[i];
+          if (v.readyState < 2 && v.currentTime === 0 && !v.paused) issue('PLAYER-SLOW', 'video not responding / buffering');
+        }
+      } catch (e) {}
+    }
     function killAdBoxes() {
       try {
         var all = document.querySelectorAll('div,section,aside,ins,span,p,a');
@@ -331,6 +356,9 @@
     // also report when leaving the page, so a quick visit still gets logged
     window.addEventListener('pagehide', reportScan, { once: true });
     setTimeout(reportScan, 6000);   // and after it settles, for long-lived pages
+    // Non-ad issue checks, after the page settles.
+    setTimeout(function () { checkLayout(); checkPlayer(); }, 4000);
+    setTimeout(function () { checkLayout(); checkPlayer(); }, 9000);
     var sct = 0; window.addEventListener('scroll', function () {
       if (sct) return; sct = setTimeout(function () { sct = 0; killAdBoxes(); }, 400);
     }, { passive: true });

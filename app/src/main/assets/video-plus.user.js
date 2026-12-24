@@ -614,6 +614,8 @@
   if (window === window.top) window.__vpSub = function (m) { window.__vpSubH && window.__vpSubH(m); var fr = document.getElementsByTagName('iframe'); for (var q = 0; q < fr.length; q++) { try { fr[q].contentWindow.postMessage({ __vpSubRes: 1, m: m }, '*'); } catch (e) {} } };
   window.addEventListener('message', function (e) { var d = e.data; if (d && d.__vpSubRes && window.__vpSubH) window.__vpSubH(d.m); });
   function subOff(msg) {
+    // Log real subtitle failures to the daily report (not a plain user turn-off).
+    try { if (msg && /block|error|not possible|no internet/i.test(msg) && window.VPApp && VPApp.issueLog) VPApp.issueLog('SUBTITLES', msg); } catch (e) {}
     if (sub) { try { sub.sp.disconnect(); } catch (e) {} try { sub.w.terminate(); } catch (e) {} sub = null; }
     subSt = msg || 'off'; var c = $('#vp-cap'); if (c) c.style.display = 'none';
   }

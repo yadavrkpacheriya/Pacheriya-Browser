@@ -58,7 +58,7 @@ final class Diag {
         if (sp == null) return;
         SharedPreferences.Editor e = sp.edit();
         e.putString(KEY, "[]");
-        for (String k : sp.getAll().keySet()) if (k.startsWith("c_") || k.startsWith("scan_")) e.remove(k);
+        for (String k : sp.getAll().keySet()) if (k.startsWith("c_") || k.startsWith("scan_") || k.startsWith("issue_")) e.remove(k);
         e.apply();
     }
 
@@ -87,6 +87,51 @@ final class Diag {
             }
             e.apply();
         } catch (Throwable e) { /* ignore */ }
+    }
+
+    /** Record a non-ad problem (slow load, black-space/layout, player slow, subtitles
+        failed, tunnel issue, page not loading) into today's issue log. */
+    static synchronized void issue(Context c, String kind, String host, String detail) {
+        if (sp == null) { init(c); if (sp == null) return; }
+        try {
+            String key = "issue_" + today();
+            JSONArray arr = new JSONArray(sp.getString(key, "[]"));
+            // de-dupe: same kind+host already logged today → skip (avoid spam)
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject e = arr.getJSONObject(i);
+                if (kind.equals(e.optString("k")) && host.equals(e.optString("h"))) return;
+            }
+            JSONObject o = new JSONObject();
+            o.put("k", kind); o.put("h", host == null ? "" : host);
+            o.put("d", detail == null ? "" : (detail.length() > 160 ? detail.substring(0, 160) : detail));
+            o.put("t", new SimpleDateFormat("HH:mm", Locale.US).format(new Date()));
+            arr.put(o);
+            while (arr.length() > 200) arr.remove(0);
+            SharedPreferences.Editor ed = sp.edit();
+            ed.putString(key, arr.toString());
+            String yday = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(System.currentTimeMillis() - 86400000L));
+            for (String k : sp.getAll().keySet()) {
+                if (k.startsWith("issue_") && !k.equals(key) && !k.equals("issue_" + yday)) ed.remove(k);
+            }
+            ed.apply();
+        } catch (Throwable e) { /* ignore */ }
+    }
+
+    /** Today's logged non-ad issues, grouped. */
+    static synchronized String issueSummary() {
+        if (sp == null) return "";
+        try {
+            JSONArray arr = new JSONArray(sp.getString("issue_" + today(), "[]"));
+            if (arr.length() == 0) return "";
+            StringBuilder sb = new StringBuilder("-- Today's issues --\n");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                sb.append("  [").append(o.optString("k")).append("] ").append(o.optString("h"));
+                String d = o.optString("d"); if (!d.isEmpty()) sb.append(" — ").append(d);
+                sb.append(" (").append(o.optString("t")).append(")\n");
+            }
+            return sb.append("\n").toString();
+        } catch (Throwable e) { return ""; }
     }
 
     /** Today's auto-scan summary: per-site ads blocked / ads that slipped through. */
@@ -125,6 +170,7 @@ final class Diag {
         sb.append("App build: ").append(BuildBuild.CODE).append("\n\n");
 
         sb.append(scanSummary());
+        sb.append(issueSummary());
 
         sb.append("-- Counters --\n");
         int launches = 0, crashes = 0, pageErr = 0, slow = 0, ask = 0;

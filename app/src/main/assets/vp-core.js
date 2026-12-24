@@ -356,11 +356,36 @@
     // also report when leaving the page, so a quick visit still gets logged
     window.addEventListener('pagehide', reportScan, { once: true });
     setTimeout(reportScan, 6000);   // and after it settles, for long-lived pages
-    // Non-ad issue checks, after the page settles.
-    setTimeout(function () { checkLayout(); checkPlayer(); }, 4000);
-    setTimeout(function () { checkLayout(); checkPlayer(); }, 9000);
+    // Rescue lazy-loaded images (Shopify stores, galleries, feeds). Some sites set
+    // data-src/data-srcset and rely on a script that WebView may run late or not at
+    // all - leaving broken-image icons. Promote the real URL ourselves.
+    function fixLazyImages() {
+      try {
+        var imgs = document.querySelectorAll('img'), fixed = 0, broken = 0;
+        for (var i = 0; i < imgs.length; i++) {
+          var im = imgs[i];
+          var real = im.getAttribute('data-src') || im.getAttribute('data-original') ||
+                     im.getAttribute('data-lazy-src') || im.getAttribute('data-lazy');
+          var realSet = im.getAttribute('data-srcset') || im.getAttribute('data-lazy-srcset');
+          var curSrc = im.getAttribute('src') || '';
+          // a real url is waiting in data-*, and src is empty or a placeholder → promote it
+          var placeholder = !curSrc || /^data:|blank|spacer|placeholder|1x1|loading/i.test(curSrc);
+          if (real && placeholder && real !== curSrc) { im.setAttribute('src', real); fixed++; }
+          if (realSet && !im.getAttribute('srcset')) { im.setAttribute('srcset', realSet); }
+          if (im.hasAttribute('loading')) im.setAttribute('loading', 'eager');   // force load now
+          // count genuinely broken (loaded attempt but no pixels)
+          if (im.complete && im.naturalWidth === 0 && curSrc && !placeholder) broken++;
+        }
+        if (broken >= 3) issue('IMAGES', broken + ' images not loading on this page');
+        return fixed;
+      } catch (e) { return 0; }
+    }
+    // Non-ad issue checks + lazy-image rescue, after the page settles.
+    setTimeout(function () { fixLazyImages(); checkLayout(); checkPlayer(); }, 1200);
+    setTimeout(function () { fixLazyImages(); checkLayout(); checkPlayer(); }, 4000);
+    setTimeout(function () { fixLazyImages(); checkLayout(); checkPlayer(); }, 9000);
     var sct = 0; window.addEventListener('scroll', function () {
-      if (sct) return; sct = setTimeout(function () { sct = 0; killAdBoxes(); }, 400);
+      if (sct) return; sct = setTimeout(function () { sct = 0; killAdBoxes(); fixLazyImages(); }, 400);
     }, { passive: true });
   } catch (e) {}
   /* 0. speed: warm connections to the sites this page used last time, and prefetch a link when it is touched */

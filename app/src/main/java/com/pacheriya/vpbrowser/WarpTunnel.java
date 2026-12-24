@@ -32,7 +32,13 @@ import java.util.TimeZone;
 final class WarpTunnel {
     private static final String API = "https://api.cloudflareclient.com/v0a1922/reg";
     private static final String WARP_PEER = "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=";
-    private static final String WARP_ENDPOINT = "162.159.192.1:2408";
+    // WARP has many entry points. If your ISP blocks one IP or port, another usually
+    // works, so we try them in turn until the handshake succeeds.
+    private static final String[] WARP_ENDPOINTS = {
+        "162.159.192.1:2408", "162.159.192.1:500", "162.159.192.1:1701", "162.159.192.1:4500",
+        "162.159.195.1:2408", "162.159.193.10:2408", "188.114.98.224:2408", "188.114.99.224:2408",
+        "162.159.192.1:908", "162.159.192.1:987"
+    };
 
     private static GoBackend backend;
     private static final Tunnel TUNNEL = new Tunnel() {
@@ -62,9 +68,42 @@ final class WarpTunnel {
             conf = register(c);
             sp.edit().putString("warp_conf", conf).apply();
         }
-        Config cfg = Config.parse(new ByteArrayInputStream(conf.getBytes(StandardCharsets.UTF_8)));
-        backend(c).setState(TUNNEL, Tunnel.State.UP, cfg);
-        return "Secure tunnel ON (Cloudflare WARP) - only this browser uses it";
+        // Try endpoints in turn: bring the tunnel up on each and check the handshake
+        // actually completed. Start with the one that worked last time, if any.
+        String best = sp.getString("warp_ep", "");
+        java.util.ArrayList<String> order = new java.util.ArrayList<>();
+        if (!best.isEmpty()) order.add(best);
+        for (String e : WARP_ENDPOINTS) if (!e.equals(best)) order.add(e);
+
+        Exception last = null;
+        for (String ep : order) {
+            try {
+                String tryConf = conf.replaceAll("Endpoint = .*", "Endpoint = " + ep);
+                Config cfg = Config.parse(new ByteArrayInputStream(tryConf.getBytes(StandardCharsets.UTF_8)));
+                backend(c).setState(TUNNEL, Tunnel.State.UP, cfg);
+                if (handshakeOk(c)) {
+                    sp.edit().putString("warp_ep", ep).apply();     // remember what worked
+                    return "Secure tunnel ON (Cloudflare WARP) - only this browser uses it";
+                }
+                // no handshake on this endpoint - take it down and try the next
+                backend(c).setState(TUNNEL, Tunnel.State.DOWN, null);
+            } catch (Exception e) { last = e; }
+        }
+        throw new Exception(last != null ? "no reachable WARP endpoint: " + last.getMessage()
+                                         : "no reachable WARP endpoint (network may block all of them)");
+    }
+
+    /** Wait briefly for the WireGuard handshake to complete (proves the endpoint is reachable). */
+    private static boolean handshakeOk(Context c) {
+        for (int i = 0; i < 10; i++) {   // up to ~5s
+            try {
+                if (backend(c).getState(TUNNEL) != Tunnel.State.UP) return false;
+                com.wireguard.android.backend.Statistics st = backend(c).getStatistics(TUNNEL);
+                if (st != null && st.totalRx() > 0) return true;   // bytes received back → handshake worked
+            } catch (Throwable e) {}
+            try { Thread.sleep(500); } catch (InterruptedException e) { return false; }
+        }
+        return false;
     }
 
     /** Forget the saved WARP device so the next switch-on registers a fresh one (used when a tunnel stops working). */

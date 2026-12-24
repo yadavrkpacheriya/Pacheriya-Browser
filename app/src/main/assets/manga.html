@@ -1,26 +1,26 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manga reader</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0f0f14;color:#eee;font-family:system-ui,sans-serif;padding-bottom:70px}
-.top{position:sticky;top:0;background:#0f0f14;padding:10px;z-index:5;border-bottom:1px solid #222}
+*{box-sizing:border-box}body{margin:0;background:#0d0d14;color:#eee;font-family:system-ui,sans-serif;padding-bottom:70px}
+.top{position:sticky;top:0;background:#0d0d14;padding:10px;z-index:5;border-bottom:1px solid #222}
 .top form{display:flex;gap:8px}.top input{flex:1;min-width:0;padding:11px 16px;border-radius:22px;border:1px solid #333;background:#1c1c24;color:#fff;font-size:15px}
 .top button,.b{background:#2b2b36;color:#fff;border:0;border-radius:18px;padding:10px 14px;font-size:14px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px}.chip{padding:6px 10px;border-radius:14px;background:#22222c;color:#aab}.chip.on{background:#E2B33C;color:#1a1405}
-select{background:#22222c;color:#fff;border:0;border-radius:14px;padding:6px 8px;font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px}.chip{padding:6px 10px;border-radius:14px;background:#1e1e2a;color:#aab}.chip.on{background:#FFC233;color:#1a1405}
+select{background:#1e1e2a;color:#fff;border:0;border-radius:14px;padding:6px 8px;font-size:12px}
 .filtrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:10px}
-.card{background:#17171e;border-radius:10px;overflow:hidden;position:relative}.card img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#222}
+.card{background:#16161f;border-radius:10px;overflow:hidden;position:relative}.card img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#222}
 .card .tt{padding:7px 8px 2px;font-size:13px;line-height:1.3;max-height:3.6em;overflow:hidden}
 .card .meta{padding:0 8px 7px;font-size:11px;color:#9aa;display:flex;gap:6px;flex-wrap:wrap}
 .card .badge{position:absolute;top:6px;left:6px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;color:#111}
-.badge.done{background:#4caf50}.badge.ongoing{background:#E2B33C}.badge.hiatus{background:#9aa}.badge.cancelled{background:#e05555;color:#fff}
-h2{font-size:15px;margin:14px 12px 4px;color:#E2B33C}
+.badge.done{background:#4caf50}.badge.ongoing{background:#FFC233}.badge.hiatus{background:#9aa}.badge.cancelled{background:#e05555;color:#fff}
+h2{font-size:15px;margin:14px 12px 4px;color:#FFC233}
 .det{padding:12px}.det img{width:120px;float:left;margin:0 12px 8px 0;border-radius:8px}.det p{font-size:13.5px;color:#bbb;line-height:1.5}
 .ch{display:flex;justify-content:space-between;padding:13px 12px;border-bottom:1px solid #1d1d25;font-size:14px}.ch.done{color:#667}
-.rd{max-width:900px;margin:0 auto}.rd img{width:100%;display:block;min-height:200px;background:#111}.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:8px;background:#0f0f14ee;z-index:9}
+.rd{max-width:900px;margin:0 auto}.rd img{width:100%;display:block;min-height:200px;background:#111}.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:8px;background:#0d0d14ee;z-index:9}
 .msg{padding:30px 16px;text-align:center;color:#99a}
-#gate{position:fixed;inset:0;background:#0f0f14;z-index:20;display:none;padding:40px 24px;text-align:center}
+#gate{position:fixed;inset:0;background:#0d0d14;z-index:20;display:none;padding:40px 24px;text-align:center}
 </style></head><body>
-<div id="gate"><h2 style="color:#fff;font-size:20px">Adult content</h2><p style="color:#aab">This reader can show adult (18+) manga. Show it only if you are 18 or older.</p><p><button class="b" id="g18" style="background:#E2B33C">I am 18 or older - show adult</button></p><p><button class="b" id="gsafe">Keep safe content only</button></p></div>
+<div id="gate"><h2 style="color:#fff;font-size:20px">Adult content</h2><p style="color:#aab">This reader can show adult (18+) manga. Show it only if you are 18 or older.</p><p><button class="b" id="g18" style="background:#FFC233">I am 18 or older - show adult</button></p><p><button class="b" id="gsafe">Keep safe content only</button></p></div>
 <div class="top"><form id="sf"><input id="q" placeholder="Search manga, manhwa, manhua, comics" autocomplete="off"><button>Go</button></form>
 <div class="chips" id="chips"></div></div>
 <div id="v"></div><div class="bar" id="bar" style="display:none"></div>
@@ -40,7 +40,7 @@ var MINS={0:'Any chapters',10:'10+ chapters',30:'30+ chapters',50:'50+ chapters'
 function chKey(id){return id+'|'+lang}
 function saveChc(){clearTimeout(chT);chT=setTimeout(function(){var k=Object.keys(CHC);if(k.length>800){k.sort(function(a,b){return CHC[a].ts-CHC[b].ts}).slice(0,k.length-600).forEach(function(x){delete CHC[x]})}SV('chc',CHC)},1500)}
 function applyCh(card,n){var mt=card.querySelector('.meta');if(!mt){mt=document.createElement('div');mt.className='meta';card.appendChild(mt)}
- var sp=mt.querySelector('.chn');if(!sp){sp=document.createElement('span');sp.className='chn';sp.style.color='#E2B33C';mt.insertBefore(sp,mt.firstChild)}
+ var sp=mt.querySelector('.chn');if(!sp){sp=document.createElement('span');sp.className='chn';sp.style.color='#FFC233';mt.insertBefore(sp,mt.firstChild)}
  sp.textContent=n+' ch';card.style.opacity='';card.style.display=(minCh&&n<minCh)?'none':''}
 function needCount(card,id){var e=CHC[chKey(id)];if(e&&Date.now()-e.ts<86400000){applyCh(card,e.n);return}
  if(minCh)card.style.opacity='.4';cq.push([card,id]);pumpCh()}
@@ -83,7 +83,7 @@ function grid(list,el){var g=document.createElement('div');g.className='grid';li
  var badge=STLABEL[st]?'<span class="badge '+STLABEL[st][0]+'">'+STLABEL[st][1]+'</span>':'';
  /* reading progress for this title */
  var pr=(LS('prog',{}))[m.id];var progHtml='';var newBadge='';
- if(pr&&pr.t){var pct=Math.round((pr.r||0)*100/pr.t);progHtml='<div style="height:5px;background:#2a2a33"><div style="height:100%;width:'+pct+'%;background:#E2B33C"></div></div>';
+ if(pr&&pr.t){var pct=Math.round((pr.r||0)*100/pr.t);progHtml='<div style="height:5px;background:#2a2a33"><div style="height:100%;width:'+pct+'%;background:#FFC233"></div></div>';
   if(pr.r>0&&pr.r<pr.t)newBadge='<span class="badge ongoing" style="left:auto;right:6px;top:6px">NEW</span>';
   else if(pr.r>=pr.t&&pr.r>0)newBadge='<span class="badge done" style="left:auto;right:6px;top:6px">✓</span>';}
  var meta=[];if(pr&&pr.t)meta.push('Read '+(pr.r||0)+'/'+pr.t);else if(lastCh)meta.push('Ch '+lastCh);if(updIso&&relTime(updIso))meta.push(relTime(updIso));
@@ -132,7 +132,7 @@ function otherSites(q){
  var lab=document.createElement('span');lab.textContent='Search other sites: ';lab.style.cssText='color:#9aa;font-size:12px;align-self:center;flex:none';
  wrap.appendChild(lab);
  SITES.forEach(function(s){var b=document.createElement('a');b.textContent=s[0];b.href=s[1];
-  b.style.cssText='flex:none;background:#26262f;color:#E2B33C;border-radius:14px;padding:7px 12px;font-size:12px;text-decoration:none';
+  b.style.cssText='flex:none;background:#262635;color:#FFC233;border-radius:14px;padding:7px 12px;font-size:12px;text-decoration:none';
   b.onclick=function(e){e.preventDefault();try{VPApp.histAdd('Manga search: '+q,location.href)}catch(x){}location.href=s[1]};
   wrap.appendChild(b)});
  var box=document.createElement('div');box.appendChild(wrap);
@@ -147,11 +147,11 @@ function otherSites(q){
    /* include every remaining manga / comic / webtoon list, whatever it is named */
    (c.s||[]).forEach(function(x){var h=String(x.u||'').replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^www\./,'');if(!h||seen[h])return;seen[h]=1;list.push([x.t||h,h])})});
   if(list.length){
-   var d=document.createElement('details');d.style.cssText='margin:0 2px 12px;background:#17171e;border-radius:10px;padding:8px 10px';
-   var sm=document.createElement('summary');sm.textContent='Search all '+list.length+' manga & comic sites from your Home list';sm.style.cssText='color:#E2B33C;font-size:13px';d.appendChild(sm);
+   var d=document.createElement('details');d.style.cssText='margin:0 2px 12px;background:#16161f;border-radius:10px;padding:8px 10px';
+   var sm=document.createElement('summary');sm.textContent='Search all '+list.length+' manga & comic sites from your Home list';sm.style.cssText='color:#FFC233;font-size:13px';d.appendChild(sm);
    var g=document.createElement('div');g.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
    list.forEach(function(x){var b=document.createElement('a');b.textContent=x[0];b.href='#';
-    b.style.cssText='background:#26262f;color:#ddd;border-radius:14px;padding:6px 11px;font-size:12px;text-decoration:none';
+    b.style.cssText='background:#262635;color:#ddd;border-radius:14px;padding:6px 11px;font-size:12px;text-decoration:none';
     b.onclick=function(e){e.preventDefault();try{VPApp.histAdd('Manga search: '+q,location.href)}catch(z){}location.href='https://www.google.com/search?q='+eq+'+site:'+x[1]};
     g.appendChild(b)});
    d.appendChild(g);box.appendChild(d);
@@ -174,8 +174,8 @@ var prog=LS('prog',{});prog[id]={t:all.length,r:readCount,last:lastReadNo,ts:Dat
 /* progress summary at top of chapter list */
 var pct=all.length?Math.round(readCount*100/all.length):0;
 var ps=document.createElement('div');ps.style.cssText='margin:0 0 10px;font-size:13px;color:#ccc';
-ps.innerHTML='Read '+readCount+' / '+all.length+' chapters'+(readCount<all.length?' · <b style="color:#E2B33C">'+(all.length-readCount)+' new/unread</b>':' · <b style="color:#4caf50">all caught up</b>')+
- '<div style="height:7px;background:#2a2a33;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#E2B33C"></div></div>';
+ps.innerHTML='Read '+readCount+' / '+all.length+' chapters'+(readCount<all.length?' · <b style="color:#FFC233">'+(all.length-readCount)+' new/unread</b>':' · <b style="color:#4caf50">all caught up</b>')+
+ '<div style="height:7px;background:#2a2a33;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#FFC233"></div></div>';
 cl.appendChild(ps);
 all.forEach(function(x,i){var d=document.createElement('div');d.className='ch'+(done[x.id]?' done':'');d.innerHTML='<span></span><span></span>';d.firstChild.textContent='Ch '+(x.attributes.chapter||'?')+(x.attributes.title?' - '+x.attributes.title:'');d.lastChild.textContent=(done[x.id]?'✓ ':'')+x.attributes.pages+' p';d.onclick=function(){SV('chs',all.map(function(y){return y.id}));location.hash='#r/'+x.id+'/'+id};cl.appendChild(d)})})};get(0)})}
 var RD=null;

@@ -4,18 +4,18 @@
 body{margin:0;background:#111116;color:#eee;font-family:sans-serif;padding:16px 16px 60px}
 h2{margin:16px 0 4px;font-size:20px}
 p{color:#aaa;font-size:13.5px;line-height:1.45}
-.pick{display:block;background:#E2B33C;color:#fff;text-align:center;padding:14px;border-radius:12px;font-size:16px;margin:12px 0}
+.pick{display:block;background:#FFC233;color:#fff;text-align:center;padding:14px;border-radius:12px;font-size:16px;margin:12px 0}
 .fr{background:#1c1c24;border-radius:12px;padding:10px;margin:12px 0}
 .fr img{width:100%;border-radius:8px;display:block}
 .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .b{flex:1 1 22%;background:#2a2a36;color:#fff;border:0;border-radius:9px;padding:11px 6px;font-size:13.5px}
-.b.p{background:#3a2d6b}.b.best{background:#E2B33C}
-#st{color:#E2B33C;font-size:14px}
+.b.p{background:#3a2d6b}.b.best{background:#FFC233}
+#st{color:#FFC233;font-size:14px}
 .find{display:flex;gap:6px;margin:8px 0}
 .find input{flex:1;background:#1c1c24;border:1px solid #333;color:#fff;border-radius:9px;padding:12px;font-size:15px}
-.find button{background:#E2B33C;color:#fff;border:0;border-radius:9px;padding:0 16px;font-size:15px}
+.find button{background:#FFC233;color:#fff;border:0;border-radius:9px;padding:0 16px;font-size:15px}
 .hr{border:0;border-top:1px solid #2a2a30;margin:22px 0 4px}
-.mem{background:#16161c;border:1px solid #262630;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;color:#bbb}
+.mem{background:#16161f;border:1px solid #262630;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;color:#bbb}
 .mem a{color:#9a7bff;text-decoration:none}
 .tag{font-size:12px;color:#8a7;}
 </style></head><body>
@@ -29,7 +29,7 @@ p{color:#aaa;font-size:13.5px;line-height:1.45}
 <div class="find" style="margin:8px 0 0"><input id="lk" placeholder="paste the video/reel link" autocomplete="off"><button id="lkb">Find</button></div>
 <div style="font-size:12px;color:#889;margin-top:6px">Instagram/TikTok links only work if the post is public. If it can't read the link, open the post, play the video, then use “Choose the clip”.</div>
 </div>
-<details id="more" style="margin-top:12px"><summary style="color:#E2B33C;font-size:14px;padding:10px 4px">More ways to search (other frames, dialogue, on-screen text, AI, name, where to watch)</summary>
+<details id="more" style="margin-top:12px"><summary style="color:#FFC233;font-size:14px;padding:10px 4px">More ways to search (other frames, dialogue, on-screen text, AI, name, where to watch)</summary>
 <div id="again"></div>
 <div id="clues"></div>
 <div class="mem" style="margin-top:10px">
@@ -100,7 +100,7 @@ function lensDirect(blob){
 function clearBig(){var b=document.getElementById('big');if(b)b.innerHTML=''}
 function showBig(){
  var box=document.getElementById('big');if(!box||!bestBlob)return;
- box.innerHTML='<div class="fr" style="border:2px solid #E2B33C;text-align:center"><img style="max-width:100%;max-height:230px;border-radius:10px;display:block;margin:0 auto 10px"><button class="b best" id="bigs" style="width:100%;font-size:18px;padding:16px">\uD83D\uDD0D Search</button><div id="bigm" style="font-size:12.5px;color:#9a7bff;margin-top:8px"></div><div id="bigf"></div><div id="biga"></div></div>';
+ box.innerHTML='<div class="fr" style="border:2px solid #FFC233;text-align:center"><img style="max-width:100%;max-height:230px;border-radius:10px;display:block;margin:0 auto 10px"><button class="b best" id="bigs" style="width:100%;font-size:18px;padding:16px">\uD83D\uDD0D Search</button><div id="bigm" style="font-size:12.5px;color:#9a7bff;margin-top:8px"></div><div id="bigf"></div><div id="biga"></div></div>';
  try{box.querySelector('img').src=URL.createObjectURL(bestBlob)}catch(e){}
  var m=document.getElementById('bigm');
  document.getElementById('bigs').onclick=function(){
@@ -206,8 +206,8 @@ function showTextClues(){
  function render(){
   AI.text=all;aiCard();
   if(!all.length){box.innerHTML='<div class="mem" style="border-color:#555">No on-screen text found. Reverse-image search (tap a frame above) or the sound options are your best bet for this clip.</div>';return;}
-  box.innerHTML='<div class="fr" style="border:1px solid #E2B33C"><b>⭐ Best way to find it — text seen on screen</b><br><span style="font-size:12px;color:#9aa">Tap a word/name to find the exact movie or show it belongs to:</span><br><div style="margin-top:8px">'+
-   all.slice(0,10).map(function(n){return '<a href="#" data-n="'+encodeURIComponent(n)+'" style="display:inline-block;background:#26262f;color:#E2B33C;border-radius:14px;padding:6px 11px;margin:3px;text-decoration:none;font-size:13px">'+n.replace(/</g,'&lt;')+'</a>'}).join('')+'</div>'+
+  box.innerHTML='<div class="fr" style="border:1px solid #FFC233"><b>⭐ Best way to find it — text seen on screen</b><br><span style="font-size:12px;color:#9aa">Tap a word/name to find the exact movie or show it belongs to:</span><br><div style="margin-top:8px">'+
+   all.slice(0,10).map(function(n){return '<a href="#" data-n="'+encodeURIComponent(n)+'" style="display:inline-block;background:#262635;color:#FFC233;border-radius:14px;padding:6px 11px;margin:3px;text-decoration:none;font-size:13px">'+n.replace(/</g,'&lt;')+'</a>'}).join('')+'</div>'+
    '<div style="margin-top:8px"><a href="#" id="allclues" style="color:#9aa;font-size:12px">search all together</a></div></div>';
   function run(q){location.href='https://www.google.com/search?q='+encodeURIComponent(q+' which movie OR anime OR drama OR webseries full video');}
   Array.prototype.forEach.call(box.querySelectorAll('a[data-n]'),function(a){a.onclick=function(e){e.preventDefault();run(decodeURIComponent(a.dataset.n));}});
@@ -319,7 +319,7 @@ function b64pcm(a){var n=a.length,u=new Uint8Array(n*2),s2='',C=0x8000;
  for(var j=0;j<u.length;j+=C)s2+=String.fromCharCode.apply(null,u.subarray(j,j+C));return btoa(s2)}
 function dlgCard(){
  var box=document.getElementById('dlgbox');if(!box){box=document.createElement('div');box.id='dlgbox';var c=document.getElementById('clues');c.parentNode.insertBefore(box,c);}
- box.innerHTML='<div class="fr" style="border:1px solid #E2B33C"><b>🎧 Find by dialogue</b><br><span style="font-size:12px;color:#9aa">Listens to the clip on your phone, writes out what is said, and searches those lines — the best way to find a movie scene with no caption. First use downloads the speech engine once (Wi‑Fi is better).</span><div id="dlgst" style="font-size:12.5px;color:#9a7bff;margin:8px 0 4px"></div><div class="row" id="dlgrow"><button class="b best" id="dlggo">Listen to the clip</button></div></div>';
+ box.innerHTML='<div class="fr" style="border:1px solid #FFC233"><b>🎧 Find by dialogue</b><br><span style="font-size:12px;color:#9aa">Listens to the clip on your phone, writes out what is said, and searches those lines — the best way to find a movie scene with no caption. First use downloads the speech engine once (Wi‑Fi is better).</span><div id="dlgst" style="font-size:12.5px;color:#9a7bff;margin:8px 0 4px"></div><div class="row" id="dlgrow"><button class="b best" id="dlggo">Listen to the clip</button></div></div>';
  document.getElementById('dlggo').onclick=dlgRun;
 }
 function dlgRun(){
@@ -417,7 +417,7 @@ function showPostClues(m){
  var cap=desc.replace(/^[\d.,KkMm]+\s+likes?,\s*[\d.,KkMm]+\s+comments?\s*-\s*/,'').replace(/^[^:]{0,80}:\s*/,'').replace(/[#@]\S+/g,' ').replace(/["“”]/g,'').replace(/\s+/g,' ').trim();
  if(cap.length>12)add('Search the caption',cap.slice(0,120));
  if(title.length>6)add('Search the post title',title.replace(/\s+on Instagram.*$/i,'').slice(0,100)+' full video');
- box.innerHTML='<div class="fr" style="border:1px solid #E2B33C"><b>⭐ From the post itself</b><br><span style="font-size:12px;color:#9aa">The account, hashtags and caption usually name the original. Tap one to search:</span><div class="cap" style="font-size:12.5px;color:#ccc;margin:8px 0;max-height:74px;overflow:auto"></div><div class="row"></div></div>';
+ box.innerHTML='<div class="fr" style="border:1px solid #FFC233"><b>⭐ From the post itself</b><br><span style="font-size:12px;color:#9aa">The account, hashtags and caption usually name the original. Tap one to search:</span><div class="cap" style="font-size:12.5px;color:#ccc;margin:8px 0;max-height:74px;overflow:auto"></div><div class="row"></div></div>';
  box.querySelector('.cap').textContent=txt.slice(0,400);
  AI.post=txt;aiCard();
  var row=box.querySelector('.row');

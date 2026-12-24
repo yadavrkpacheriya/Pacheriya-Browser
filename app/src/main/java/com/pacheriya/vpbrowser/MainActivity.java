@@ -2682,6 +2682,35 @@ public class MainActivity extends Activity {
             sp.edit().putString("kv_" + key, val).apply();
         }
 
+        // ---- Per-site ad-pattern learning (on-device, private, no cloud) ----
+        // The page JS records the CSS signatures of ad boxes it hides on a host, with
+        // a seen-count. sitePre() returns the signatures seen >=2 times so the next
+        // visit hides them BEFORE they render (no ad flash). All stored locally.
+        @JavascriptInterface public String sitePre(String host) {
+            if (host == null || host.isEmpty()) return "";
+            return sp.getString("adlrn_" + host, "");   // "sig|count;sig|count;..."
+        }
+        @JavascriptInterface public void learnSel(String host, String sig) {
+            try {
+                if (host == null || host.isEmpty() || sig == null || sig.isEmpty()) return;
+                if (sig.length() > 120) sig = sig.substring(0, 120);
+                String key = "adlrn_" + host;
+                String cur = sp.getString(key, "");
+                // parse into sig->count, bump this one, cap total entries per host at 40
+                java.util.LinkedHashMap<String,Integer> m = new java.util.LinkedHashMap<>();
+                if (!cur.isEmpty()) for (String part : cur.split(";")) {
+                    int bar = part.lastIndexOf('|'); if (bar <= 0) continue;
+                    try { m.put(part.substring(0, bar), Integer.parseInt(part.substring(bar + 1))); } catch (Exception e) {}
+                }
+                Integer c = m.get(sig);
+                m.put(sig, (c == null ? 0 : c) + 1);
+                if (m.size() > 40) { java.util.Iterator<String> it = m.keySet().iterator(); if (it.hasNext()) { it.next(); it.remove(); } }
+                StringBuilder sb = new StringBuilder();
+                for (java.util.Map.Entry<String,Integer> e : m.entrySet()) sb.append(e.getKey()).append('|').append(e.getValue()).append(';');
+                sp.edit().putString(key, sb.toString()).apply();
+            } catch (Throwable e) { /* ignore */ }
+        }
+
         @JavascriptInterface public String savedList(String key) {
             if (!own(t.url)) return "[]";
             if (!"hist".equals(key) && !"bm".equals(key)) return "[]";

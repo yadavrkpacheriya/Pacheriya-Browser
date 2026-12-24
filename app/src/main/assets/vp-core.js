@@ -232,8 +232,33 @@
           // Also hide a big empty reserved slot sitting right next to it.
           hideEmptySibling(target.previousElementSibling);
           hideEmptySibling(target.nextElementSibling);
+          // Learn this ad box's CSS signature for THIS site, so next visit hides it
+          // before it renders (no flash). On-device only.
+          try {
+            var sig = adSig(target);
+            if (sig && window.VPApp && VPApp.learnSel) VPApp.learnSel(location.hostname, sig);
+          } catch (e2) {}
         }
       } catch (e) {}
+    }
+    // A stable, safe CSS signature for an element: tag + up to 2 class tokens that
+    // look ad-ish or structural. Never ids (often random), never inline styles.
+    function adSig(el) {
+      try {
+        var tag = (el.tagName || '').toLowerCase();
+        if (!tag || tag === 'body' || tag === 'html' || tag === 'main' || tag === 'article') return '';
+        var toks = (typeof el.className === 'string' ? el.className : '').trim().split(/\s+/)
+          .filter(function (c) { return c && c.length <= 30 && !/\d{3,}/.test(c); });   // skip random/number-heavy
+        // Require at least one clearly ad-related class token, so we never learn a
+        // generic layout class (e.g. 'container') that also wraps real content.
+        // ad-related stems: exact 'ad'/'ads' need a boundary, the rest match as prefixes
+        // (sponsor→sponsored, advert→advertisement, promo→promoted, etc.)
+        var adish = /(^|[-_])(ad|ads)([-_]|$)|(advert|sponsor|promo|banner|popunder|interstitial|dfp|adslot|adbox|adunit|adwrap|ad-)/i;
+        var hasAd = toks.some(function (c) { return adish.test(c); });
+        if (!hasAd) return '';
+        var cls = toks.slice(0, 2);
+        return tag + '.' + cls.join('.');
+      } catch (e) { return ''; }
     }
     function hideEmptySibling(s) {
       if (!s || s.nodeType !== 1) return;
@@ -247,7 +272,26 @@
         if (isFrame || (txt.length < 24 && !hasImg)) s.style.setProperty('display', 'none', 'important');
       } catch (e) {}
     }
-    document.addEventListener('DOMContentLoaded', killAdBoxes);
+    // Apply what we LEARNED on past visits to this site: hide known ad-box
+    // signatures (seen >=2 times) before they render, so no ad flash. On-device.
+    function applyLearned() {
+      try {
+        if (!window.VPApp || !VPApp.sitePre) return;
+        var raw = VPApp.sitePre(location.hostname); if (!raw) return;
+        var sels = [];
+        raw.split(';').forEach(function (p) {
+          var bar = p.lastIndexOf('|'); if (bar <= 0) return;
+          var sig = p.substring(0, bar), cnt = parseInt(p.substring(bar + 1), 10);
+          if (sig && cnt >= 2 && /^[a-z]+\.[A-Za-z0-9_.\-]+$/.test(sig)) sels.push(sig);
+        });
+        if (!sels.length) return;
+        var st = document.createElement('style');
+        st.textContent = sels.join(',') + '{display:none !important;}';
+        (document.head || document.documentElement).appendChild(st);
+      } catch (e) {}
+    }
+    applyLearned();
+    document.addEventListener('DOMContentLoaded', function () { applyLearned(); killAdBoxes(); });
     // Timed passes for the first load, then keep catching lazy-loaded ads on
     // scroll (wtr-lab and most novel/news sites inject ads as you scroll down).
     var an = 0, ai = setInterval(function () { killAdBoxes(); if (++an > 10) clearInterval(ai); }, 1500);

@@ -208,22 +208,30 @@
           var isBadge = adWords.test(t) && t.length <= 16;
           var isNote = adNote.test(t) && t.length <= 110;
           if (!isBadge && !isNote) continue;
-          // climb to a reasonable container (the reserved slot), hide it
-          var box = el, hops = 0;
-          while (box && hops < 4) {
+          // Climb up to 8 hops to the whole ad CARD: the nearest big block
+          // (>=150px tall) that is almost all ad chrome (no real article text,
+          // no real media). On wtr-lab the "AD" badge, the empty grey slot and
+          // the "Problematic ad / become a contributor" notice are all in one
+          // wrapper, so hide that wrapper, not just the little badge.
+          var box = el, pick = null, hops = 0;
+          while (box && box !== document.body && box !== document.documentElement && hops < 8) {
             var r = box.getBoundingClientRect();
-            if (r.height >= 120 || (box.parentElement && box.parentElement.getBoundingClientRect().height >= 180)) break;
+            if (r.height >= 150) {
+              // real content inside? (an <img>/<video>, or lots of text that is
+              // not just the ad notice) → do not hide, stop climbing
+              var bt = (box.textContent || '').replace(/\s+/g, ' ').trim();
+              var noteOnly = bt.length < 160 || adNote.test(bt);
+              var realMedia = box.querySelector('img[src],video,canvas');
+              if (!realMedia && noteOnly) pick = box;      // an ad card - remember the biggest so far
+              else break;                                   // hit real content - stop
+            }
             box = box.parentElement; hops++;
           }
-          var target = (box && box !== document.body && box !== document.documentElement) ? box : el;
+          var target = pick || el;
           target.style.setProperty('display', 'none', 'important');
-          // The "AD" badge / notice often sits just ABOVE or BELOW a big empty
-          // reserved slot (an iframe or placeholder div). Hide a large empty
-          // sibling next to it too, so no blank ad gap is left behind.
+          // Also hide a big empty reserved slot sitting right next to it.
           hideEmptySibling(target.previousElementSibling);
           hideEmptySibling(target.nextElementSibling);
-          var p = target.parentElement;
-          if (p) { hideEmptySibling(p.previousElementSibling); hideEmptySibling(p.nextElementSibling); }
         }
       } catch (e) {}
     }

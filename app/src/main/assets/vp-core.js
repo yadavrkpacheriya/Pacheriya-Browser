@@ -359,54 +359,92 @@
     // Rescue lazy-loaded images (Shopify stores, galleries, feeds). Some sites set
     // data-src/data-srcset and rely on a script that WebView may run late or not at
     // all - leaving broken-image icons. Promote the real URL ourselves.
+    // ---- Universal lazy-image engine (works on ANY site, any attribute) ----
+    var IMG_URL = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i;   // looks like an image url
+    var PLACE = /^data:|^about:|blank|spacer|placeholder|1x1|pixel|loading|lazy|grey|gray|transparent|\/noscript/i;
+    function urlLike(v) { return v && typeof v === 'string' && (/^https?:\/\//i.test(v) || v.indexOf('//') === 0 || v.charAt(0) === '/') && (IMG_URL.test(v) || /image|img|cdn|photo|media|upload/i.test(v)); }
     function firstFromSrcset(ss) {
-      // pick the LAST (usually largest) candidate url from a srcset string
+      try { var p = ss.split(','), best = ''; for (var i = 0; i < p.length; i++) { var u = p[i].trim().split(/\s+/)[0]; if (u) best = u; } return best; } catch (e) { return ''; }
+    }
+    // Find the real image URL in ANY data-* / attribute on an element, not a fixed list.
+    function realUrlOf(el) {
       try {
-        var parts = ss.split(','), best = '';
-        for (var i = 0; i < parts.length; i++) { var u = parts[i].trim().split(/\s+/)[0]; if (u) best = u; }
-        return best;
-      } catch (e) { return ''; }
+        var at = el.attributes;
+        var set = '', src = '';
+        for (var i = 0; i < at.length; i++) {
+          var name = at[i].name, val = at[i].value;
+          if (!val) continue;
+          if (/srcset$/i.test(name) && name !== 'srcset') { if (!set) set = val; }
+          else if (/^data-|^lazy|src$/i.test(name) && name !== 'src' && urlLike(val)) { if (!src) src = val; }
+        }
+        if (!src && set) src = firstFromSrcset(set);
+        return { src: src, set: set };
+      } catch (e) { return { src: '', set: '' }; }
+    }
+    function fixOne(im) {
+      try {
+        var r = realUrlOf(im);
+        var curSrc = im.getAttribute('src') || '';
+        var placeholder = !curSrc || PLACE.test(curSrc) || im.naturalWidth === 1;
+        var brokenNow = im.complete && im.naturalWidth === 0 && curSrc;
+        if (r.set && !im.getAttribute('srcset')) im.setAttribute('srcset', r.set);
+        if (r.src && (placeholder || brokenNow) && r.src !== curSrc) { im.setAttribute('src', r.src); return true; }
+        if (im.getAttribute('loading') === 'lazy') im.setAttribute('loading', 'eager');
+        // an image that failed with no data-* fallback: force one reload (transient network/CDN)
+        if (brokenNow && !r.src && !im.__vpReload) { im.__vpReload = 1; var u = curSrc; im.setAttribute('src', ''); im.setAttribute('src', u); }
+        return false;
+      } catch (e) { return false; }
     }
     function fixLazyImages() {
       try {
         var fixed = 0, broken = 0;
-        // 1) <source> inside <picture> (Shopify thumbs often use these)
-        var srcs = document.querySelectorAll('source[data-srcset],source[data-src]');
+        // <source> inside <picture>
+        var srcs = document.getElementsByTagName('source');
         for (var k = 0; k < srcs.length; k++) {
           var s = srcs[k];
-          var ds = s.getAttribute('data-srcset') || s.getAttribute('data-src');
-          if (ds && !s.getAttribute('srcset')) s.setAttribute('srcset', ds);
+          if (s.getAttribute('srcset')) continue;
+          var r = realUrlOf(s); if (r.set) s.setAttribute('srcset', r.set); else if (r.src) s.setAttribute('srcset', r.src);
         }
-        // 2) <img>
-        var imgs = document.querySelectorAll('img');
+        // every <img>
+        var imgs = document.getElementsByTagName('img');
         for (var i = 0; i < imgs.length; i++) {
-          var im = imgs[i];
-          var realSet = im.getAttribute('data-srcset') || im.getAttribute('data-lazy-srcset') || im.getAttribute('data-widths-srcset');
-          var real = im.getAttribute('data-src') || im.getAttribute('data-original') ||
-                     im.getAttribute('data-lazy-src') || im.getAttribute('data-lazy') ||
-                     im.getAttribute('data-image') || im.getAttribute('data-echo') ||
-                     im.getAttribute('data-full') || im.getAttribute('data-hi-res-src');
-          // if only a srcset is given, derive a src from it so the <img> actually shows
-          if (!real && realSet) real = firstFromSrcset(realSet);
-          var curSrc = im.getAttribute('src') || '';
-          var placeholder = !curSrc || /^data:|blank|spacer|placeholder|1x1|loading|lazy|grey|gray|transparent/i.test(curSrc) || im.naturalWidth === 1;
-          if (realSet && !im.getAttribute('srcset')) { im.setAttribute('srcset', realSet); }
-          if (real && placeholder && real !== curSrc) { im.setAttribute('src', real); fixed++; }
-          // if src exists but failed (broken), and we have any candidate, retry it
-          else if (real && im.complete && im.naturalWidth === 0) { im.setAttribute('src', real); fixed++; }
-          if (im.getAttribute('loading') === 'lazy') im.setAttribute('loading', 'eager');
-          if (im.complete && im.naturalWidth === 0 && curSrc && !placeholder) broken++;
+          if (fixOne(imgs[i])) fixed++;
+          if (imgs[i].complete && imgs[i].naturalWidth === 0 && imgs[i].getAttribute('src') && !PLACE.test(imgs[i].getAttribute('src'))) broken++;
         }
-        // 3) lazy background-images (data-bg / data-background)
-        var bgs = document.querySelectorAll('[data-bg],[data-background],[data-background-image]');
-        for (var j = 0; j < bgs.length; j++) {
-          var el = bgs[j], bg = el.getAttribute('data-bg') || el.getAttribute('data-background') || el.getAttribute('data-background-image');
-          if (bg && !/url\(/i.test(el.style.backgroundImage || '')) el.style.backgroundImage = "url('" + bg + "')";
+        // lazy background-images: any data-* that looks like an image url
+        var all = document.querySelectorAll('[data-bg],[data-background],[data-background-image],[data-bg-src]');
+        for (var j = 0; j < all.length; j++) {
+          var el = all[j];
+          if (/url\(/i.test(el.style.backgroundImage || '')) continue;
+          var r2 = realUrlOf(el); if (r2.src) el.style.backgroundImage = "url('" + r2.src + "')";
         }
         if (broken >= 3) issue('IMAGES', broken + ' images still not loading on this page');
         return fixed;
       } catch (e) { return 0; }
     }
+    // Catch images the moment they fail OR are added later, on any site (SPA, infinite
+    // scroll, dynamic galleries). One attached handler per image.
+    function armImg(im) {
+      try {
+        if (im.__vpArm) return; im.__vpArm = 1;
+        im.addEventListener('error', function () { fixOne(im); }, { once: false });
+      } catch (e) {}
+    }
+    function armAll() { try { var g = document.getElementsByTagName('img'); for (var i = 0; i < g.length; i++) armImg(g[i]); } catch (e) {} }
+    try {
+      var moImg = new MutationObserver(function (muts) {
+        for (var m = 0; m < muts.length; m++) {
+          var ns = muts[m].addedNodes;
+          for (var n = 0; n < ns.length; n++) {
+            var nd = ns[n]; if (nd.nodeType !== 1) continue;
+            if (nd.tagName === 'IMG') { armImg(nd); fixOne(nd); }
+            else if (nd.getElementsByTagName) { var sub = nd.getElementsByTagName('img'); for (var q = 0; q < sub.length; q++) { armImg(sub[q]); fixOne(sub[q]); } }
+          }
+        }
+      });
+      moImg.observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+    armAll();
     // Non-ad issue checks + lazy-image rescue, after the page settles.
     setTimeout(function () { fixLazyImages(); checkLayout(); checkPlayer(); }, 1200);
     setTimeout(function () { fixLazyImages(); checkLayout(); checkPlayer(); }, 4000);

@@ -4012,7 +4012,31 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (playing) { playing = false; BgService.release(this); }
+        stopTunnelOnExit();
         for (Tab t : tabs) { try { t.wv.destroy(); } catch (Exception e) { /* ignore */ } }
         super.onDestroy();
+    }
+
+    // When the browser is swiped away from recents, Android often skips onDestroy -
+    // so tear the tunnel down here too. The WARP tunnel is only ever for this
+    // browser; closing the browser must drop it so the phone's VPN key icon goes
+    // away and every other app is on its normal connection.
+    @Override public void onTaskRemoved(Intent root) {
+        // Synchronous: the process is about to die, a background thread may not finish.
+        // Bringing the tunnel DOWN is a quick local state change (no network needed).
+        try { if (WarpTunnel.isUp(this)) WarpTunnel.set(this, sp, false); } catch (Throwable e) { /* ignore */ }
+        super.onTaskRemoved(root);
+    }
+
+    private void stopTunnelOnExit() {
+        try {
+            if (WarpTunnel.isUp(this)) {
+                // leave the saved pref ON so it auto-reconnects next launch, but drop
+                // the live tunnel now
+                new Thread(new Runnable() { public void run() {
+                    try { WarpTunnel.set(MainActivity.this, sp, false); } catch (Throwable e) { /* ignore */ }
+                } }).start();
+            }
+        } catch (Throwable e) { /* ignore */ }
     }
 }

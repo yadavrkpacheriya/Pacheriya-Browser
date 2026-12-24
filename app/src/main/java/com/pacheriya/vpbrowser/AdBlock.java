@@ -223,7 +223,11 @@ final class AdBlock {
         "hcaptcha.com", "recaptcha.net", "gstatic.com", "google.com", "googleapis.com", "googleusercontent.com",
         "cloudfront.net", "akamai", "akamaihd.net", "fastly.net", "jsdelivr.net", "cdnjs", "unpkg.com",
         "cloudflare-dns", "turnstile", "datadome", "perimeterx", "px-cloud", "arkoselabs", "funcaptcha",
-        "jquery.com", "bootstrapcdn.com", "amazonaws.com", "azureedge.net", "gvt1.com", "gvt2.com" };
+        "jquery.com", "bootstrapcdn.com", "amazonaws.com", "azureedge.net", "gvt1.com", "gvt2.com",
+        // content CDNs that serve a site's own images/video (NOT ad networks) - some
+        // blocklists wrongly flag these, which broke the actual page content.
+        "phncdn.com", "rdtcdn.com", "ypncdn.com", "xhcdn.com", "xvideos-cdn.com",
+        "xnxx-cdn.com", "spankcdn.net", "tnaflixcdn.com" };
     static boolean neverLearn(String h) {
         for (String s : NEVER_LEARN) if (h.contains(s)) return true;
         return false;
@@ -287,20 +291,26 @@ final class AdBlock {
         catch (Exception e) { return false; }
     }
 
-    static boolean blocked(String url) { return blocked(url, null); }
+    static boolean blocked(String url) { return blocked(url, null, false); }
+    static boolean blocked(String url, String pageUrl) { return blocked(url, pageUrl, false); }
 
     /** For the files a page loads (scripts, images, frames, video): the built-in host and path checks, plus the downloaded
-     *  lists for third-party files that are not video, previews or pictures. The page's own site is never blocked by those lists. */
-    static boolean blocked(String url, String pageUrl) {
+     *  lists for third-party files that are not video, previews or pictures. The page's own site is never blocked by those lists.
+     *  isImage: the request is an image/media resource - be lenient so a site's OWN content CDN is never killed as if it were an ad. */
+    static boolean blocked(String url, String pageUrl, boolean isImage) {
         try {
             String host = Uri.parse(url).getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.ROOT), low = url.toLowerCase(Locale.ROOT);
             if (low.contains("/cdn-cgi/")) return false;         // Cloudflare's own path (challenge/verify) - never block, or the site loops
             if (neverLearn(h)) return false;                     // allowlist wins: security/captcha/CDN/infra never blocked
-            if (builtInHost(h) || learnedHost(h)) return true;   // learned ad domains blocked on sight
-            for (String p : PATHS) if (low.contains(p)) return true;
-            if (mediaLike(h, low)) return false;
+            // Hard ad hosts (static list + keywords) are blocked even for images - those
+            // ARE ad networks. But the softer signals (self-learned, downloaded lists) must
+            // NOT kill an image/media request: that's how a site's own thumbnails broke.
+            if (builtInHost(h)) return true;                     // definite ad/tracker host
+            for (String p : PATHS) if (low.contains(p)) return true;   // definite ad path
+            if (isImage || mediaLike(h, low)) return false;      // image/media from a non-ad host: let it load
+            if (learnedHost(h)) return true;                     // learned ad domains (non-media only)
             if (pageUrl != null) { String ph = Uri.parse(pageUrl).getHost(); if (ph != null && reg(ph).equals(reg(h))) return false; }
             return extraHost(h);
         } catch (Exception e) { return false; }

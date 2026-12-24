@@ -996,7 +996,17 @@ public class MainActivity extends Activity {
                     }
                     return assetLoader.shouldInterceptRequest(r.getUrl());
                 }
-                final boolean adFile = ab(t) && AdBlock.blocked(u, t.url);
+                // Is this request for an image/media resource? (so the blocker stays lenient
+                // on a site's own content CDN and never breaks thumbnails/images.)
+                boolean imgReq = false;
+                try {
+                    java.util.Map<String, String> hdr = r.getRequestHeaders();
+                    String acc = hdr != null ? hdr.get("Accept") : null;
+                    if (acc != null && acc.startsWith("image/")) imgReq = true;
+                    else { String lu = u.toLowerCase(); int qx = lu.indexOf('?'); if (qx > 0) lu = lu.substring(0, qx);
+                           if (lu.matches(".*\\.(jpe?g|png|gif|webp|avif|bmp|svg|ico)$")) imgReq = true; }
+                } catch (Throwable e) {}
+                final boolean adFile = ab(t) && AdBlock.blocked(u, t.url, imgReq);
                 if (!r.isForMainFrame() && t.url != null && !adFile) noteOrigin(t.url, u);
                 if (adFile) {
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));

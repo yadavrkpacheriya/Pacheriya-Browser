@@ -92,6 +92,7 @@ final class Ocr {
             byte[] b = new byte[8192];
             int n;
             while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+            in.close(); h.disconnect();
             JSONArray segs = new JSONArray(bo.toString("UTF-8")).getJSONArray(0);
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < segs.length(); i++) sb.append(segs.getJSONArray(i).optString(0, ""));
@@ -134,6 +135,7 @@ final class Ocr {
             byte[] buf = new byte[16384];
             int n;
             while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); if (bo.size() > 12000000) return ""; }
+            in.close(); h.disconnect();
             byte[] data = bo.toByteArray();
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;

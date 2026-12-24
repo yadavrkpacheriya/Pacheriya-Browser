@@ -15,8 +15,10 @@ final class Assistant {
 
     /** raw = true returns the page's HTML untouched (needed to read the links out of a search-results page). */
     static String fetch(String url, boolean raw) {
+        HttpURLConnection h = null;
+        BufferedReader br = null;
         try {
-            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h = (HttpURLConnection) new URL(url).openConnection();
             h.setInstanceFollowRedirects(true);
             h.setConnectTimeout(12000);
             h.setReadTimeout(20000);
@@ -28,7 +30,7 @@ final class Assistant {
             if (code >= 400) return "";
             InputStream in = h.getInputStream();
             if ("gzip".equalsIgnoreCase(h.getContentEncoding())) in = new GZIPInputStream(in);
-            BufferedReader br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+            br = new BufferedReader(new InputStreamReader(in, "UTF-8"));
             StringBuilder sb = new StringBuilder();
             char[] buf = new char[8192];
             int n, total = 0;
@@ -38,6 +40,10 @@ final class Assistant {
             if (raw) { String r = sb.toString(); return r.length() > 400000 ? r.substring(0, 400000) : r; }
             return clean(sb.toString());
         } catch (Throwable e) { return ""; }
+        finally {
+            if (br != null) { try { br.close(); } catch (Throwable e) {} }
+            if (h != null) { try { h.disconnect(); } catch (Throwable e) {} }
+        }
     }
 
     /** Strip HTML to readable text. */

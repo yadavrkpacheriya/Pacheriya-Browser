@@ -98,6 +98,7 @@ final class AutoQuality {
             int r;
             while ((r = in.read(b)) > 0) { n += r; if (System.nanoTime() - t0 > 3000000000L) break; }
             double s = (System.nanoTime() - t0) / 1e9;
+            in.close(); h.disconnect();
             if (n > 100000 && s > 0.05) return n * 8.0 / s / 1e6;
         } catch (Throwable e) { /* fall through */ }
         return -1;
@@ -223,7 +224,8 @@ final class AutoQuality {
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] b = new byte[16384];
             int n;
-            while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 3000000) return null; }
+            while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 3000000) { in.close(); h.disconnect(); return null; } }
+            in.close(); h.disconnect();
             String body = bo.toString("UTF-8");
             String fin = h.getURL().toString();
             boolean master = body.startsWith("#EXTM3U") && body.contains("#EXT-X-STREAM-INF");

@@ -98,6 +98,8 @@ final class WarpTunnel {
         java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
         byte[] b = new byte[4096];
         for (int n; in != null && (n = in.read(b)) > 0; ) buf.write(b, 0, n);
+        if (in != null) try { in.close(); } catch (Throwable e) {}
+        h.disconnect();
         String txt = buf.toString("UTF-8");
         if (code >= 400) throw new Exception("WARP sign-up refused (" + code + ")");
 

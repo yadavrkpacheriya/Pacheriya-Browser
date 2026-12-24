@@ -9,11 +9,13 @@ h2{margin:8px 0 4px;font-size:20px}p{color:#9aa;font-size:13.5px;line-height:1.4
 pre{background:#16161c;border:1px solid #262630;border-radius:10px;padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-word;color:#cdd;max-height:62vh;overflow:auto}
 </style></head><body>
 <h2>&#129658; Diagnostics</h2>
-<p>This gathers what the browser has recorded — crashes, page errors, slow pages, assistant searches and counts. Tap <b>Copy</b>, then paste it to Claude so issues can be fixed.</p>
-<div class="row"><button class="b" id="copy">Copy all</button><button class="b s" id="refresh">Refresh</button><button class="b s" id="clear">Clear</button></div>
+<p>A report of what the browser recorded — the page you were on, its mode, ads/redirects blocked, crashes, errors, slow pages and learned ad patterns. Tap <b>Share</b> to send it to Claude (WhatsApp, Gmail, etc.) so issues get fixed precisely.</p>
+<div class="row"><button class="b" id="share">Share report</button><button class="b s" id="copy">Copy</button></div>
+<div class="row"><button class="b s" id="refresh">Refresh</button><button class="b s" id="clear">Clear</button></div>
 <pre id="out">Loading…</pre>
 <script>
 function load(){var t='';try{t=VPApp.diag()}catch(e){t='Diagnostics not available in this view.'}document.getElementById('out').textContent=t;return t;}
+document.getElementById('share').onclick=function(){var t=document.getElementById('out').textContent;try{VPApp.diagShare(t)}catch(e){ try{navigator.share({text:t})}catch(x){} }};
 document.getElementById('copy').onclick=function(){var t=document.getElementById('out').textContent;try{VPApp.diagCopy(t)}catch(e){ try{navigator.clipboard.writeText(t)}catch(x){} }};
 document.getElementById('refresh').onclick=load;
 document.getElementById('clear').onclick=function(){try{VPApp.diagClear()}catch(e){}load();};

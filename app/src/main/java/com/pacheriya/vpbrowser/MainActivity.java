@@ -244,6 +244,7 @@ public class MainActivity extends Activity {
     }
     private boolean playing = false, inPip = false, desktop = false, adblock = true, scripts = true;
     private boolean autoPrev = true;
+    private String lastPageReport = "";   // snapshot of the page you were on, for the diagnostics report
     private String readerJs = "", pwJs = "";
     private String autoTr = "";
     private String injected = "", defaultUa = "", desktopUa = "", UA_EDGE = "", UA_IE = "", UA_FF = "", authUa = "", camUa = "";
@@ -2784,7 +2785,17 @@ public class MainActivity extends Activity {
             if (!own(t.url) || txt == null) return;
             try { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("prompt", txt)); } catch (Throwable e) { /* ignore */ }
         }
-        @JavascriptInterface public String diag() { return (own(t.url)) ? Diag.report() : ""; }
+        @JavascriptInterface public String diag() { return (own(t.url)) ? (lastPageReport.isEmpty() ? "" : lastPageReport + "\n") + Diag.report() : ""; }
+        // One-tap share of the report via the Android share sheet (WhatsApp, Gmail, etc.)
+        @JavascriptInterface public void diagShare(final String txt) {
+            if (!own(t.url) || txt == null) return;
+            ui.post(new Runnable() { public void run() { try {
+                Intent sh = new Intent(Intent.ACTION_SEND); sh.setType("text/plain");
+                sh.putExtra(Intent.EXTRA_SUBJECT, "Pacheriya Browser diagnostics");
+                sh.putExtra(Intent.EXTRA_TEXT, txt);
+                startActivity(Intent.createChooser(sh, "Share diagnostics"));
+            } catch (Throwable e) { toast("Could not share"); } } });
+        }
         @JavascriptInterface public void diagClear() { if (own(t.url)) Diag.clear(); }
         @JavascriptInterface public void diagCopy(String txt) { if (!own(t.url)) return; try { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostics", txt)); toast("Diagnostics copied - paste it to Claude"); } catch (Throwable e) { toast("Could not copy"); } }
         @JavascriptInterface public void webfetch(final int id, final String url) { webget(id, url, false); }
@@ -3751,7 +3762,25 @@ public class MainActivity extends Activity {
                 if (cur != null) cur.wv.loadUrl("file:///android_asset/assistant.html");
                 break;
             case 26:
-                if (cur != null) cur.wv.loadUrl("file:///android_asset/diag.html");
+                if (cur != null) {
+                    // Snapshot the page you're ON before diag.html replaces it, so the
+                    // report says exactly what state the problem page was in.
+                    try {
+                        String u = cur.url == null ? "" : cur.url;
+                        String host = ""; try { host = Uri.parse(u).getHost(); } catch (Exception e) {}
+                        boolean sec = host != null && isSecureHost(host);
+                        int learned = 0;
+                        try { String lr = sp.getString("adlrn_" + host, ""); if (!lr.isEmpty()) learned = lr.split(";").length; } catch (Exception e) {}
+                        int effUa = cur.uaMode >= 0 ? cur.uaMode : uaMode;
+                        lastPageReport = "-- Current page --\n"
+                            + "URL: " + u + "\n"
+                            + "Mode: " + (sec ? "Secure (no adblock/scripts)" : cur.clean ? "Clean mode (all off)" : cur.adOff ? "Adblock off here" : "Normal (adblock on)") + "\n"
+                            + "Desktop site: " + (effUa == 1 ? "on" : "off")
+                            + " | Cloudflare challenge seen: " + (cur.cf ? "yes" : "no") + "\n"
+                            + "Learned ad patterns for this site: " + learned + "\n";
+                    } catch (Throwable e) { lastPageReport = ""; }
+                    cur.wv.loadUrl("file:///android_asset/diag.html");
+                }
                 break;
             case 24:
                 if (cur != null) cur.wv.loadUrl("file:///android_asset/camera.html");

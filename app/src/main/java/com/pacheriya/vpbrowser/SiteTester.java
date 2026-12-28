@@ -21,6 +21,40 @@ import java.util.List;
 public class SiteTester {
     interface HealthProbe { void run(WebView wv, Runnable onVerdict); }
 
+    // Built-in test catalog: ~20 categories x 5 sites each. The tester always uses this
+    // so it checks a varied, representative mix across the web - no user list needed.
+    static final String[][] CATALOG = {
+        {"E-commerce", "amazon.in", "flipkart.com", "myntra.com", "ajio.com", "meesho.com"},
+        {"Social media", "instagram.com", "x.com", "facebook.com", "reddit.com", "pinterest.com"},
+        {"Messaging", "web.whatsapp.com", "web.telegram.org", "discord.com", "messenger.com", "slack.com"},
+        {"Video streaming", "youtube.com", "dailymotion.com", "vimeo.com", "rumble.com", "twitch.tv"},
+        {"News", "ndtv.com", "bbc.com", "indiatimes.com", "thehindu.com", "aljazeera.com"},
+        {"Manga", "mangadex.org", "mangakakalot.com", "manganato.com", "mangafire.to", "bato.to"},
+        {"Comics", "readcomiconline.li", "getcomics.org", "webtoons.com", "tapas.io", "comixology.com"},
+        {"Novels", "royalroad.com", "novelupdates.com", "wtr-lab.com", "webnovel.com", "scribblehub.com"},
+        {"Porn", "pornhub.com", "xvideos.com", "xhamster.com", "eporner.com", "spankbang.com"},
+        {"Search", "google.com", "bing.com", "duckduckgo.com", "yandex.com", "ecosia.org"},
+        {"Tech / dev", "github.com", "stackoverflow.com", "gitlab.com", "npmjs.com", "news.ycombinator.com"},
+        {"Wiki / reference", "wikipedia.org", "fandom.com", "britannica.com", "quora.com", "medium.com"},
+        {"Sports", "espn.com", "cricbuzz.com", "nba.com", "goal.com", "skysports.com"},
+        {"Finance", "moneycontrol.com", "nseindia.com", "tradingview.com", "coinmarketcap.com", "investing.com"},
+        {"Govt (India)", "gst.gov.in", "incometax.gov.in", "uidai.gov.in", "india.gov.in", "epfindia.gov.in"},
+        {"Image / art", "imgur.com", "deviantart.com", "unsplash.com", "pixiv.net", "flickr.com"},
+        {"Music", "spotify.com", "soundcloud.com", "gaana.com", "jiosaavn.com", "wynk.in"},
+        {"Short drama / video", "mehfil.bond", "kling.ai", "ourdream.ai", "tiktok.com", "kuaishou.com"},
+        {"Shopping deals", "snapdeal.com", "nykaa.com", "tatacliq.com", "shopsy.in", "firstcry.com"},
+        {"Streaming (paid)", "netflix.com", "primevideo.com", "hotstar.com", "zee5.com", "sonyliv.com"}
+    };
+    static java.util.List<String> catalogHosts() {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        for (String[] row : CATALOG) for (int i = 1; i < row.length; i++) out.add(row[i]);
+        return out;
+    }
+    static String categoryOf(String host) {
+        for (String[] row : CATALOG) for (int i = 1; i < row.length; i++) if (row[i].equals(host)) return row[0];
+        return "Other";
+    }
+
     private final Context ctx;
     private final SharedPreferences sp;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -30,6 +64,7 @@ public class SiteTester {
     private boolean running = false;
     private final StringBuilder report = new StringBuilder();
     private int tuned = 0, okAtNormal = 0;
+    private final java.util.LinkedHashMap<String, StringBuilder> byCat = new java.util.LinkedHashMap<>();
     private static final int MAX_PROFILE = 4;
     private static final int PER_RUN = 100;
     private static final long PER_PROFILE_MS = 9000;   // wait up to ~9s for a profile to settle
@@ -48,12 +83,14 @@ public class SiteTester {
     void start(List<String> siteList) {
         if (running) return;
         running = true;
-        sites = siteList.size() > PER_RUN ? siteList.subList(0, PER_RUN) : siteList;
-        idx = 0;
+        // Always use the built-in 20-category catalog (5 sites each) so testing is varied
+        // and categorized, regardless of the user's own list.
+        sites = catalogHosts();
+        idx = 0; byCat.clear();
         report.setLength(0);
         report.append("=== Site auto-tune report ===\n")
               .append("When: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date())).append("\n")
-              .append("Sites to test: ").append(sites.size()).append("\n\n");
+              .append("Categories: ").append(CATALOG.length).append(" x 5 sites = ").append(sites.size()).append("\n\n");
         ui.post(this::buildWebViewAndGo);
     }
 
@@ -122,9 +159,12 @@ public class SiteTester {
                     : winProfile == 2 ? "Clean"
                     : winProfile == 3 ? "Clean+Desktop"
                     : winProfile == 4 ? "Clean+Tunnel" : "failed";
-        report.append(host).append("  ->  ").append(name);
-        if (!"ok".equals(note)) report.append("  (").append(note).append(")");
-        report.append("\n");
+        String cat = categoryOf(host);
+        StringBuilder cb = byCat.get(cat);
+        if (cb == null) { cb = new StringBuilder(); byCat.put(cat, cb); }
+        cb.append("    ").append(host).append("  ->  ").append(name);
+        if (!"ok".equals(note)) cb.append("  (").append(note).append(")");
+        cb.append("\n");
         if (winProfile == 0) okAtNormal++;
         if (winProfile > 0 && winProfile <= MAX_PROFILE) {
             try { AdBlock.setProfile("https://" + host, winProfile); tuned++; } catch (Throwable e) {}
@@ -135,7 +175,10 @@ public class SiteTester {
 
     private void finish() {
         running = false;
-        report.append("\n-- Summary --\n")
+        // emit results grouped by category
+        for (java.util.Map.Entry<String, StringBuilder> e : byCat.entrySet())
+            report.append("[").append(e.getKey()).append("]\n").append(e.getValue()).append("\n");
+        report.append("-- Summary --\n")
               .append("Worked on Normal (adblock on): ").append(okAtNormal).append("\n")
               .append("Auto-tuned to a safer profile: ").append(tuned).append("\n")
               .append("Total tested: ").append(idx).append("\n");

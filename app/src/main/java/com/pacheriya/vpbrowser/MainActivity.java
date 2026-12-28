@@ -2277,23 +2277,11 @@ public class MainActivity extends Activity {
     // Start a tuning run (manual, or auto overnight on Wi-Fi).
     private void startTuneRun(final boolean auto) {
         if (auto && !SiteTester.onWifi(this)) return;           // auto runs on Wi-Fi only
-        java.util.List<String> hosts = siteListHosts();
-        if (hosts.isEmpty()) {
-            // pref not populated yet (sites.html never saved). Load it hidden to seed the
-            // list, then start the run once the pref is written.
-            seedSitesThen(new Runnable() { public void run() {
-                java.util.List<String> h2 = siteListHosts();
-                if (h2.isEmpty()) { if (!auto) toast("Couldn't read the site list"); return; }
-                runTester(h2, auto);
-            } });
-            return;
-        }
-        runTester(hosts, auto);
-    }
-    private void runTester(java.util.List<String> hosts, boolean auto) {
+        // The tester uses its own built-in catalog (20 categories x 5 sites), so no user
+        // list is needed - it always tests a varied, categorized mix.
         if (tester == null) tester = new SiteTester(this);
-        if (!auto) toast("Testing & tuning " + hosts.size() + " sites in the background…");
-        tester.start(hosts);
+        if (!auto) toast("Testing 20 categories (5 sites each) in the background…");
+        tester.start(new java.util.ArrayList<String>());
         sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
     }
     // Load sites.html in a throwaway hidden WebView so its JS writes the default site

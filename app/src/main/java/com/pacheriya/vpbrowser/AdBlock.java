@@ -171,11 +171,13 @@ final class AdBlock {
     private static boolean extraHost(String h) {
         java.util.Set<String> ex = extra;
         if (ex.isEmpty()) return false;
-        String hh = h;
-        while (hh.indexOf('.') >= 0) {
-            if (ex.contains(hh)) return true;
-            hh = hh.substring(hh.indexOf('.') + 1);
-        }
+        // EXACT host match only. The old version walked up to the registrable domain,
+        // so one listed subdomain (e.g. ads.example.com) would block the whole domain
+        // incl. its media/image CDNs - which broke photo/video sites with the blocker on.
+        // Match the host, or its immediate www. form only.
+        if (ex.contains(h)) return true;
+        if (h.startsWith("www.") && ex.contains(h.substring(4))) return true;
+        if (!h.startsWith("www.") && ex.contains("www." + h)) return true;
         return false;
     }
     private static String reg(String h) {

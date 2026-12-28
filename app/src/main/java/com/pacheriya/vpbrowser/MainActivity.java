@@ -3031,7 +3031,12 @@ public class MainActivity extends Activity {
                 Diag.issue(MainActivity.this, kind, h == null ? "" : h, detail);
             } catch (Throwable e) {}
         }
-        @JavascriptInterface public String diag() { return (own(t.url)) ? (lastPageReport.isEmpty() ? "" : lastPageReport + "\n") + Diag.report() : ""; }
+        @JavascriptInterface public String diag() {
+            if (!own(t.url)) return "";
+            String tune = SiteTester.lastReport(MainActivity.this);
+            String tuneBlock = (tune != null && tune.startsWith("===")) ? "\n" + tune + "\n" : "";
+            return (lastPageReport.isEmpty() ? "" : lastPageReport + "\n") + Diag.report() + tuneBlock;
+        }
         // One-tap share of the report via the Android share sheet (WhatsApp, Gmail, etc.)
         @JavascriptInterface public void diagShare(final String txt) {
             if (!own(t.url) || txt == null) return;
@@ -3866,7 +3871,7 @@ public class MainActivity extends Activity {
         });
         gridHead(box, "More");
         gridGroup(pop, box, new Object[][]{
-            {"\u2699", "Settings", 15}, {"\uD83D\uDD27", "Tune sites", 36}, {"\uD83E\uDE7A", "Debug", 26}, {"\u2715", "Exit", 17}
+            {"\u2699", "Settings", 15}, {"\uD83E\uDE7A", "Debug", 26}, {"\u2715", "Exit", 17}
         });
 
         pop.showAtLocation(root, Gravity.TOP | Gravity.END, dp(4), dp(52));

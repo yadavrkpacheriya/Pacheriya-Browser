@@ -11,10 +11,11 @@ pre{background:#16161f;border:1px solid #262630;border-radius:10px;padding:12px;
 <h2>&#129658; Diagnostics</h2>
 <p>A daily report the browser builds automatically as you browse — every page is scanned for ads blocked, ads that slipped through, redirects and errors, combined per site for today, plus the page you were last on. Tap <b>Share</b> or <b>Copy</b> and paste it to Claude so issues get fixed precisely.</p>
 <div class="row"><button class="b" id="share">Share report</button><button class="b s" id="copy">Copy</button></div>
-<div class="row"><button class="b s" id="refresh">Refresh</button><button class="b s" id="clear">Clear</button></div>
+<div class="row"><button class="b s" id="refresh">Refresh</button><button class="b s" id="tune">Test &amp; tune sites</button><button class="b s" id="clear">Clear</button></div>
 <pre id="out">Loading…</pre>
 <script>
 function load(){var t='';try{t=VPApp.diag()}catch(e){t='Diagnostics not available in this view.'}document.getElementById('out').textContent=t;return t;}
+document.getElementById('tune').onclick=function(){try{VPApp.tuneNow();alert('Testing & tuning your sites in the background. Check back and tap Refresh in a few minutes for the results.');}catch(e){}};
 document.getElementById('share').onclick=function(){var t=document.getElementById('out').textContent;try{VPApp.diagShare(t)}catch(e){ try{navigator.share({text:t})}catch(x){} }};
 document.getElementById('copy').onclick=function(){var t=document.getElementById('out').textContent;try{VPApp.diagCopy(t)}catch(e){ try{navigator.clipboard.writeText(t)}catch(x){} }};
 document.getElementById('refresh').onclick=load;

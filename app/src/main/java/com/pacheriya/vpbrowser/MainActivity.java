@@ -4211,6 +4211,26 @@ public class MainActivity extends Activity {
         return 0;
     }
 
+    // Rotation / screen-size change: we keep the activity alive (configChanges), but the
+    // WebView needs a nudge to re-fit the new width, or black bands appear. Re-apply the
+    // viewport in each tab and force a re-layout.
+    @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        try {
+            for (final Tab tb : tabs) {
+                if (tb.wv == null) continue;
+                tb.wv.requestLayout();
+                tb.wv.postDelayed(new Runnable() { public void run() {
+                    try { tb.wv.evaluateJavascript(
+                        "(function(){try{window.dispatchEvent(new Event('resize'));" +
+                        "var m=document.querySelector('meta[name=viewport]');" +
+                        "if(window.__vpFixViewport)window.__vpFixViewport();}catch(e){}})();", null);
+                    } catch (Throwable e) {}
+                } }, 180);
+            }
+        } catch (Throwable e) {}
+    }
+
     @Override protected void onDestroy() {
         if (playing) { playing = false; BgService.release(this); }
         stopTunnelOnExit();

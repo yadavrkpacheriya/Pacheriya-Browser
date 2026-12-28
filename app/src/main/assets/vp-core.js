@@ -94,6 +94,7 @@
     // or pan sideways. Body-only (never body>*, which broke images/player).
     var clampCss = 'html{overflow-x:hidden!important}' +
       'body{max-width:100vw!important;width:auto!important;overflow-x:hidden!important;box-sizing:border-box!important}';
+    window.__vpFixViewport = function () { try { fixViewport(); if (clampOn) syncClamp(); } catch (e) {} };
     function fixViewport() {
       try {
         if (hasCaptcha()) return;   // leave captcha pages untouched
@@ -145,7 +146,15 @@
     }
     document.addEventListener('DOMContentLoaded', activate);
     document.addEventListener('fullscreenchange', function () { if (clampOn) syncClamp(); }, true);
-    window.addEventListener('resize', function () { if (clampOn) syncClamp(); });
+    // On ANY resize (rotation portrait<->landscape, window change) re-fit the page so
+    // it fills the new width - this is what stops the black bands after rotating.
+    var rzT = null;
+    window.addEventListener('resize', function () {
+      if (clampOn) syncClamp();
+      clearTimeout(rzT);
+      rzT = setTimeout(function () { try { fixViewport(); if (clampOn) syncClamp(); } catch (e) {} }, 120);
+    });
+    if (window.matchMedia) { try { window.matchMedia('(orientation:portrait)').addEventListener('change', function () { setTimeout(function () { try { fixViewport(); if (clampOn) syncClamp(); } catch (e) {} }, 150); }); } catch (e) {} }
     // Apply a few times after load (sites rewrite the viewport meta during startup),
     // then STOP - running forever every 1.2s was slowing pages down. resize/
     // fullscreen events keep it correct afterwards.

@@ -1016,14 +1016,11 @@ public class MainActivity extends Activity {
                 if (adFile) {
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
-                if (saver && !(t != null && t.clean) && !r.isForMainFrame()) {
-                    String low = u.toLowerCase();
-                    int qi = low.indexOf('?');
-                    String path = qi > 0 ? low.substring(0, qi) : low;
-                    if (path.matches(".*\\.(png|jpe?g|gif|webp|avif|woff2?|ttf|otf)$")) {
-                        return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
-                    }
-                }
+                // NOTE: Data Saver used to BLANK every image/font here, which broke photos
+                // on every site (and looked like an ad-blocker bug). That was wrong - a
+                // saver that shows no images is just broken. Saver now keeps only the
+                // harmless savings (cache-first + lower video quality via AutoQuality);
+                // images and fonts always load. Left disabled intentionally.
                 if (!r.isForMainFrame() && !u.contains("googlevideo.com") && u.toLowerCase().matches("^[^?#]*\\.m3u8(\\?.*)?$")) {
                     String before = AutoQuality.lastInfo;
                     WebResourceResponse q = AutoQuality.handle(MainActivity.this, r, saver);
@@ -3951,7 +3948,7 @@ public class MainActivity extends Activity {
                 saver = !saver;
                 sp.edit().putBoolean("saver", saver).apply();
                 for (Tab t : tabs) t.wv.getSettings().setCacheMode(saver ? WebSettings.LOAD_CACHE_ELSE_NETWORK : WebSettings.LOAD_DEFAULT);
-                toast(saver ? "Data saver ON: images and fonts are skipped, saved pages load from cache" : "Data saver off");
+                toast(saver ? "Data saver ON: cache-first, lower video quality (images still load)" : "Data saver off");
                 cur.wv.reload();
                 break;
             case 30: { // Desktop site toggle (per current tab)

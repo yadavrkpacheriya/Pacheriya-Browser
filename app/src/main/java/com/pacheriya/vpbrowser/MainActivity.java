@@ -2241,31 +2241,82 @@ public class MainActivity extends Activity {
     private SiteTester tester;
     // Collect hosts from the saved site list (cats pref JSON) for the auto-tester.
     private java.util.List<String> siteListHosts() {
-        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();   // dedup, keep order
         try {
             String raw = sp.getString("kv_cats", "");
-            if (raw.isEmpty()) return out;
-            org.json.JSONArray cats = new org.json.JSONArray(raw);
-            for (int i = 0; i < cats.length(); i++) {
-                org.json.JSONArray cat = cats.getJSONArray(i);
-                org.json.JSONArray items = cat.getJSONArray(1);
-                for (int j = 0; j < items.length(); j++) {
-                    String host = items.getJSONArray(j).getString(1);
-                    if (host != null && !host.isEmpty()) out.add(host);
+            if (raw.isEmpty()) raw = sp.getString("kv_vp_cats", "");
+            if (!raw.isEmpty()) {
+                org.json.JSONArray cats = new org.json.JSONArray(raw);
+                for (int i = 0; i < cats.length(); i++) {
+                    org.json.JSONObject cat = cats.optJSONObject(i);
+                    // current format: {n:name, s:[{t:title,u:url}]}
+                    if (cat != null && cat.has("s")) {
+                        org.json.JSONArray s = cat.getJSONArray("s");
+                        for (int j = 0; j < s.length(); j++) {
+                            String host = s.getJSONObject(j).optString("u", "");
+                            if (!host.isEmpty()) set.add(host);
+                        }
+                    } else {
+                        // legacy array format: [name, [[title,url]]]
+                        org.json.JSONArray arr = cats.optJSONArray(i);
+                        if (arr != null && arr.length() >= 2) {
+                            org.json.JSONArray items = arr.getJSONArray(1);
+                            for (int j = 0; j < items.length(); j++) {
+                                String host = items.getJSONArray(j).optString(1, "");
+                                if (!host.isEmpty()) set.add(host);
+                            }
+                        }
+                    }
                 }
             }
         } catch (Throwable e) {}
+        java.util.ArrayList<String> out = new java.util.ArrayList<>(set);
+        java.util.Collections.shuffle(out);   // random order each run, so different sites get tested first
         return out;
     }
     // Start a tuning run (manual, or auto overnight on Wi-Fi).
-    private void startTuneRun(boolean auto) {
+    private void startTuneRun(final boolean auto) {
         if (auto && !SiteTester.onWifi(this)) return;           // auto runs on Wi-Fi only
         java.util.List<String> hosts = siteListHosts();
-        if (hosts.isEmpty()) { if (!auto) toast("No sites in your list to test"); return; }
+        if (hosts.isEmpty()) {
+            // pref not populated yet (sites.html never saved). Load it hidden to seed the
+            // list, then start the run once the pref is written.
+            seedSitesThen(new Runnable() { public void run() {
+                java.util.List<String> h2 = siteListHosts();
+                if (h2.isEmpty()) { if (!auto) toast("Couldn't read the site list"); return; }
+                runTester(h2, auto);
+            } });
+            return;
+        }
+        runTester(hosts, auto);
+    }
+    private void runTester(java.util.List<String> hosts, boolean auto) {
         if (tester == null) tester = new SiteTester(this);
-        if (!auto) toast("Testing & tuning your sites in the background…");
+        if (!auto) toast("Testing & tuning " + hosts.size() + " sites in the background…");
         tester.start(hosts);
         sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
+    }
+    // Load sites.html in a throwaway hidden WebView so its JS writes the default site
+    // list into the cats pref, then run `after`.
+    private void seedSitesThen(final Runnable after) {
+        try {
+            final WebView seed = new WebView(this);
+            seed.getSettings().setJavaScriptEnabled(true);
+            seed.getSettings().setDomStorageEnabled(true);
+            final Tab seedTab = new Tab();                      // temp tab so the bridge's own() check passes
+            seedTab.url = "file:///android_asset/sites.html";
+            seed.addJavascriptInterface(new Bridge(seedTab), "VPApp");   // so prefSet('cats') works
+            seed.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String u) {
+                    // sites.html seeds the pref on load; give it a moment then continue
+                    v.postDelayed(new Runnable() { public void run() {
+                        try { seed.destroy(); } catch (Throwable e) {}
+                        after.run();
+                    } }, 1500);
+                }
+            });
+            seed.loadUrl("file:///android_asset/sites.html");
+        } catch (Throwable e) { after.run(); }
     }
     // Called on resume: if it's overnight, on Wi-Fi, and 20h+ since the last run, tune.
     private void maybeAutoTune() {

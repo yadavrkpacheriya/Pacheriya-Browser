@@ -1205,6 +1205,37 @@ public class MainActivity extends Activity {
                 v.loadDataWithBaseURL(fu, html, "text/html", "utf-8", fu);
             }
 
+            // The WebView's renderer process died (heavy page out-of-memory, a page crash,
+            // or Android reclaiming memory). WITHOUT handling this, Android crashes the WHOLE
+            // app. Instead: recover the tab gracefully so the app keeps running.
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                try {
+                    boolean crashed = d != null && d.didCrash();
+                    Tab dead = null;
+                    for (Tab tb : tabs) { if (tb.wv == v) { dead = tb; break; } }
+                    final String last = dead != null ? dead.url : null;
+                    Diag.log("RENDERER_GONE", (crashed ? "crash" : "killed-for-memory") + " :: " + (last == null ? "?" : last));
+                    // the dead WebView can never be reused - detach and destroy it
+                    try { if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v); } catch (Throwable e) {}
+                    try { v.destroy(); } catch (Throwable e) {}
+                    if (dead != null) {
+                        final Tab ft = dead;
+                        ui.post(new Runnable() { public void run() {
+                            try {
+                                ft.wv = makeWebView(ft);                       // fresh WebView for this tab
+                                ft.sh = null;                                  // its doc-start script handle is gone with the old wv
+                                if (ft == cur) select(ft);                     // re-attach to the view container
+                                String go = (last != null && last.startsWith("http")) ? last : HOME;
+                                ft.navOkUntil = System.currentTimeMillis() + 8000;
+                                ft.wv.loadUrl(go);
+                                toast("Page used too much memory — reloaded it");
+                            } catch (Throwable e) {}
+                        } });
+                    }
+                    return true;   // TRUE = we handled it; do NOT crash the app
+                } catch (Throwable e) { return true; }
+            }
+
             @Override public void onReceivedHttpAuthRequest(final WebView v, final android.webkit.HttpAuthHandler h, final String host, final String realm) {
                 // HTTP Basic/Digest auth (router admin pages, some NVR web UIs, intranet).
                 // Reuse saved creds once; otherwise ask with a native username/password box.

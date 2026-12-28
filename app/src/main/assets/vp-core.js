@@ -442,17 +442,24 @@
     }
     function armAll() { try { var g = document.getElementsByTagName('img'); for (var i = 0; i < g.length; i++) armImg(g[i]); } catch (e) {} }
     try {
+      var moImgCount = 0;
       var moImg = new MutationObserver(function (muts) {
+        if (window.__vpSkip) { try { moImg.disconnect(); } catch (e) {} return; }
         for (var m = 0; m < muts.length; m++) {
           var ns = muts[m].addedNodes;
           for (var n = 0; n < ns.length; n++) {
             var nd = ns[n]; if (nd.nodeType !== 1) continue;
-            if (nd.tagName === 'IMG') { armImg(nd); fixOne(nd); }
-            else if (nd.getElementsByTagName) { var sub = nd.getElementsByTagName('img'); for (var q = 0; q < sub.length; q++) { armImg(sub[q]); fixOne(sub[q]); } }
+            if (nd.tagName === 'IMG') { armImg(nd); fixOne(nd); moImgCount++; }
+            else if (nd.getElementsByTagName) { var sub = nd.getElementsByTagName('img'); for (var q = 0; q < sub.length && q < 40; q++) { armImg(sub[q]); fixOne(sub[q]); moImgCount++; } }
           }
         }
+        // safety cap: on an infinite-scroll page, stop observing after a lot of images
+        // so the observer can never grow memory without bound (a crash risk).
+        if (moImgCount > 4000) { try { moImg.disconnect(); } catch (e) {} }
       });
       moImg.observe(document.documentElement, { childList: true, subtree: true });
+      // also stop watching once the page has clearly settled, to free resources
+      setTimeout(function () { try { moImg.disconnect(); } catch (e) {} }, 120000);
     } catch (e) {}
     armAll();
     // Non-ad issue checks + lazy-image rescue, after the page settles.

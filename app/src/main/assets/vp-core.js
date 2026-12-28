@@ -428,19 +428,41 @@
           if (/url\(/i.test(el.style.backgroundImage || '')) continue;
           var r2 = realUrlOf(el); if (r2.src) el.style.backgroundImage = "url('" + r2.src + "')";
         }
-        if (broken >= 3) {
-          issue('IMAGES', broken + ' images still not loading on this page');
-          __vpBrokenRuns = (__vpBrokenRuns || 0) + 1;
-          // If images stay broken across several passes, the blocker is likely killing
-          // the site's own content - self-heal: relax the blocker here and reload once.
-          if (__vpBrokenRuns >= 2 && broken >= 5 && !__vpHealed && window.VPApp && VPApp.selfHeal) {
-            __vpHealed = true; VPApp.selfHeal();
-          }
-        }
+        if (broken >= 3) issue('IMAGES', broken + ' images still not loading on this page');
         return fixed;
       } catch (e) { return 0; }
     }
-    var __vpBrokenRuns = 0, __vpHealed = false;
+    var __vpHealed = false;
+    // ---- Page health check for the auto-profile system ----
+    // Count how healthy the page is: loaded images vs broken, and whether it has real
+    // text. The native side uses this verdict to pick the loading profile per site.
+    function pageHealth() {
+      try {
+        var imgs = document.getElementsByTagName('img'), loaded = 0, broken = 0;
+        for (var i = 0; i < imgs.length; i++) {
+          var im = imgs[i], s = im.getAttribute('src') || '';
+          if (!s || /^data:/.test(s)) continue;
+          var r = im.getBoundingClientRect();
+          if (r.width < 8 || r.height < 8) continue;        // ignore tiny pixels/icons
+          if (im.complete && im.naturalWidth === 0) broken++; else if (im.naturalWidth > 0) loaded++;
+        }
+        var textLen = (document.body ? (document.body.innerText || '').trim().length : 0);
+        // healthy = few broken images AND (some images loaded OR it's a text page with content)
+        var bad = broken >= 4 && broken > loaded;           // clearly image-broken
+        var empty = textLen < 40 && loaded === 0 && imgs.length < 2;  // basically nothing rendered
+        return { loaded: loaded, broken: broken, text: textLen, ok: !bad && !empty };
+      } catch (e) { return { ok: true }; }
+    }
+    function reportHealth() {
+      try {
+        if (window.__vpSkip && !window.__vpProbe) return;   // skip unless we're probing
+        var h = pageHealth();
+        if (window.VPApp && VPApp.pageHealth) VPApp.pageHealth(JSON.stringify(h));
+      } catch (e) {}
+    }
+    // report health a few times as the page settles, so the ladder can judge
+    setTimeout(reportHealth, 3500);
+    setTimeout(reportHealth, 7000);
     // Catch images the moment they fail OR are added later, on any site (SPA, infinite
     // scroll, dynamic galleries). One attached handler per image.
     function armImg(im) {

@@ -110,6 +110,7 @@ final class AdBlock {
         if (loading) return;
         loading = true;
         loadRelaxed(c);   // sites the blocker relaxed because it broke their content
+        loadProfiles(c);  // per-site auto-tuned loading profiles
         loadLearned(c);   // load what the blocker has learned onpast visits
         new Thread(new Runnable() { public void run() {
             java.io.File f = new java.io.File(c.getFilesDir(), "adhosts.txt");
@@ -241,6 +242,40 @@ final class AdBlock {
             String d = reg(ph.toLowerCase(Locale.ROOT));
             if (relaxed.add(d) && relaxFile != null) {
                 java.io.FileWriter w = new java.io.FileWriter(relaxFile, true); w.write(d + "\n"); w.close();
+            }
+        } catch (Throwable e) {}
+    }
+
+    // ---- Per-site loading profile (auto-tuned) ----
+    // profileOf(host) -> 0 Normal, 1 No-adblock, 2 Clean, 3 Clean+Desktop, 4 Clean+Tunnel.
+    // The browser climbs this ladder until a site loads cleanly, then remembers the winner.
+    private static final java.util.Map<String,Integer> profiles = java.util.Collections.synchronizedMap(new java.util.HashMap<String,Integer>());
+    private static java.io.File profFile;
+    static void loadProfiles(android.content.Context c) {
+        try {
+            profFile = new java.io.File(c.getFilesDir(), "siteprofiles.txt");
+            if (profFile.exists()) {
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(profFile));
+                String l; while ((l = br.readLine()) != null) { int sp = l.lastIndexOf(' '); if (sp > 0) try { profiles.put(l.substring(0, sp), Integer.parseInt(l.substring(sp + 1))); } catch (Exception e) {} }
+                br.close();
+            }
+        } catch (Throwable e) {}
+    }
+    static int profileOf(String pageUrl) {
+        try { String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return 0; Integer p = profiles.get(reg(ph.toLowerCase(Locale.ROOT))); return p == null ? 0 : p; }
+        catch (Exception e) { return 0; }
+    }
+    static synchronized void setProfile(String pageUrl, int prof) {
+        try {
+            String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return;
+            String d = reg(ph.toLowerCase(Locale.ROOT));
+            Integer cur = profiles.get(d); if (cur != null && cur == prof) return;
+            profiles.put(d, prof);
+            // rewrite the file (small, per-domain)
+            if (profFile != null) {
+                StringBuilder sb = new StringBuilder();
+                synchronized (profiles) { for (java.util.Map.Entry<String,Integer> e : profiles.entrySet()) sb.append(e.getKey()).append(' ').append(e.getValue()).append('\n'); }
+                java.io.FileWriter w = new java.io.FileWriter(profFile, false); w.write(sb.toString()); w.close();
             }
         } catch (Throwable e) {}
     }

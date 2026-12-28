@@ -113,6 +113,9 @@ public class MainActivity extends Activity {
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
         boolean cf;        // a Cloudflare / bot-check challenge is currently running on this tab
         boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
+        int profile = -1;  // active loading profile for THIS tab's site (-1 = not applied yet)
+        boolean probing;   // currently climbing the profile ladder to find one that works
+        long profTs;       // when the current profile was applied (to debounce health reports)
     }
 
     static class Opt { String label; String url; boolean hls; String tag = "video"; boolean finder; }
@@ -1134,11 +1137,19 @@ public class MainActivity extends Activity {
                 if (t.swipe != null) t.swipe.setEnabled(true);
                 if (u != null && !u.startsWith("http")) t.pageHost = null;   // own page / file: no "previous site" for the redirect guard
                 try { t.adOff = adAllowed(Uri.parse(u).getHost()); } catch (Throwable e) { t.adOff = false; }   // per-site ad-blocker allowance
+                // Apply the site's remembered loading profile (auto-tuned earlier). On a new
+                // host, start at profile 0 (full features) and let the health ladder climb.
+                if (u != null && u.startsWith("http")) {
+                    int saved = AdBlock.profileOf(u);
+                    if (saved > 0 || t.profile < 0) applyProfile(t, saved);
+                    t.probing = false;
+                }
                 // A site that was auto-healed (relaxed) runs like Clean mode: tell the
                 // injected scripts to go passive too, so neither the blocker nor the DOM
                 // scripts can interfere - it just loads, same as Clean mode.
-                try { if (u != null && u.startsWith("http") && AdBlock.isRelaxed(u))
-                        v.evaluateJavascript("window.__vpSkip=true;", null); } catch (Throwable e) {}
+                // Clean profiles (2+) or relaxed sites: tell injected scripts to go passive.
+                try { if (u != null && u.startsWith("http") && (t.clean || AdBlock.isRelaxed(u)))
+                        v.evaluateJavascript("window.__vpSkip=true;window.__vpProbe=true;", null); } catch (Throwable e) {}
                 t.loadStart = System.currentTimeMillis();
                 // Present a clean Chrome UA on sign-in hosts so Google/Microsoft accept the in-app WebView (no other browser needed).
                 try {
@@ -2184,6 +2195,49 @@ public class MainActivity extends Activity {
         } catch (Throwable e) { return false; }
     }
 
+    // Apply a loading profile's levers to a tab (does NOT reload; caller reloads).
+    // 0 Normal | 1 No-adblock | 2 Clean | 3 Clean+Desktop | 4 Clean+Tunnel
+    private void applyProfile(Tab t, int p) {
+        t.profile = p; t.profTs = System.currentTimeMillis();
+        switch (p) {
+            case 0: t.adOff = false; t.clean = false; break;                 // full features
+            case 1: t.adOff = true;  t.clean = false; break;                 // scripts on, no adblock
+            case 2: t.adOff = true;  t.clean = true;  break;                 // clean: nothing injected, no adblock
+            case 3: t.adOff = true;  t.clean = true;  t.uaMode = 1; break;   // clean + desktop UA
+            case 4: t.adOff = true;  t.clean = true;  if (!WarpTunnel.isUp(this)) toggleTunnel(true); break; // clean + tunnel
+        }
+    }
+    private static final int MAX_PROFILE = 4;
+    // Called with the page's health verdict. If the page is unhealthy and we haven't
+    // found a working profile yet, climb to the next profile, reload, and re-check.
+    // The first profile that reports healthy is locked in and remembered for the site.
+    private void onPageHealth(Tab t, boolean ok) {
+        try {
+            if (t == null || t.url == null || !t.url.startsWith("http")) return;
+            if (System.currentTimeMillis() - t.profTs < 2500) return;   // ignore reports right after applying
+            if (ok) {
+                // this profile works - lock it in for the site (only if we climbed above 0,
+                // or to confirm 0 is fine we don't need to store it)
+                if (t.profile > 0) { AdBlock.setProfile(t.url, t.profile); toastOnce("Tuned this site so it loads right"); }
+                t.probing = false;
+                return;
+            }
+            // unhealthy - climb the ladder if we can
+            if (t.profile < MAX_PROFILE) {
+                final int next = t.profile + 1;
+                t.probing = true;
+                applyProfile(t, next);
+                final String u = t.url;
+                ui.post(new Runnable() { public void run() { if (cur != null && cur == t && cur.url != null && cur.url.equals(u)) cur.wv.reload(); } });
+            } else {
+                // exhausted - keep the last (most permissive) profile; remember it
+                AdBlock.setProfile(t.url, MAX_PROFILE); t.probing = false;
+            }
+        } catch (Throwable e) {}
+    }
+    private long lastTuneToast = 0;
+    private void toastOnce(String m) { long n = System.currentTimeMillis(); if (n - lastTuneToast > 10000) { lastTuneToast = n; toast(m); } }
+
     private void toggleTunnel(boolean on) {
         if (!on) { startTunnel(false); return; }
         Intent ask = android.net.VpnService.prepare(this);
@@ -2917,6 +2971,14 @@ public class MainActivity extends Activity {
                     toast("Fixing site — loading it clean");
                     if (cur != null) cur.wv.reload();
                 } });
+            } catch (Throwable e) {}
+        }
+        // Page health verdict from the injected script -> drives the auto-profile ladder.
+        @JavascriptInterface public void pageHealth(String json) {
+            try {
+                final boolean ok = new org.json.JSONObject(json).optBoolean("ok", true);
+                final Tab tb = t;
+                ui.post(new Runnable() { public void run() { onPageHealth(tb, ok); } });
             } catch (Throwable e) {}
         }
         @JavascriptInterface public void issueLog(String kind, String detail) {

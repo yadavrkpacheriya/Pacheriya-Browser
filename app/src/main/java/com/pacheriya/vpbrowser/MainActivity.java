@@ -2238,6 +2238,47 @@ public class MainActivity extends Activity {
     private long lastTuneToast = 0;
     private void toastOnce(String m) { long n = System.currentTimeMillis(); if (n - lastTuneToast > 10000) { lastTuneToast = n; toast(m); } }
 
+    private SiteTester tester;
+    // Collect hosts from the saved site list (cats pref JSON) for the auto-tester.
+    private java.util.List<String> siteListHosts() {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        try {
+            String raw = sp.getString("kv_cats", "");
+            if (raw.isEmpty()) return out;
+            org.json.JSONArray cats = new org.json.JSONArray(raw);
+            for (int i = 0; i < cats.length(); i++) {
+                org.json.JSONArray cat = cats.getJSONArray(i);
+                org.json.JSONArray items = cat.getJSONArray(1);
+                for (int j = 0; j < items.length(); j++) {
+                    String host = items.getJSONArray(j).getString(1);
+                    if (host != null && !host.isEmpty()) out.add(host);
+                }
+            }
+        } catch (Throwable e) {}
+        return out;
+    }
+    // Start a tuning run (manual, or auto overnight on Wi-Fi).
+    private void startTuneRun(boolean auto) {
+        if (auto && !SiteTester.onWifi(this)) return;           // auto runs on Wi-Fi only
+        java.util.List<String> hosts = siteListHosts();
+        if (hosts.isEmpty()) { if (!auto) toast("No sites in your list to test"); return; }
+        if (tester == null) tester = new SiteTester(this);
+        if (!auto) toast("Testing & tuning your sites in the background…");
+        tester.start(hosts);
+        sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
+    }
+    // Called on resume: if it's overnight, on Wi-Fi, and 20h+ since the last run, tune.
+    private void maybeAutoTune() {
+        try {
+            if (!sp.getBoolean("autotune_sites", true)) return;
+            long last = sp.getLong("last_tune", 0);
+            if (System.currentTimeMillis() - last < 20L * 3600 * 1000) return;
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            boolean night = hour >= 1 && hour <= 6;             // 1am-6am
+            if (night && SiteTester.onWifi(this)) startTuneRun(true);
+        } catch (Throwable e) {}
+    }
+
     private void toggleTunnel(boolean on) {
         if (!on) { startTunnel(false); return; }
         Intent ask = android.net.VpnService.prepare(this);
@@ -2974,6 +3015,8 @@ public class MainActivity extends Activity {
             } catch (Throwable e) {}
         }
         // Page health verdict from the injected script -> drives the auto-profile ladder.
+        @JavascriptInterface public void tuneNow() { ui.post(new Runnable() { public void run() { startTuneRun(false); } }); }
+        @JavascriptInterface public String tuneReport() { return SiteTester.lastReport(MainActivity.this); }
         @JavascriptInterface public void pageHealth(String json) {
             try {
                 final boolean ok = new org.json.JSONObject(json).optBoolean("ok", true);
@@ -3823,7 +3866,7 @@ public class MainActivity extends Activity {
         });
         gridHead(box, "More");
         gridGroup(pop, box, new Object[][]{
-            {"\u2699", "Settings", 15}, {"\uD83E\uDE7A", "Debug", 26}, {"\u2715", "Exit", 17}
+            {"\u2699", "Settings", 15}, {"\uD83D\uDD27", "Tune sites", 36}, {"\uD83E\uDE7A", "Debug", 26}, {"\u2715", "Exit", 17}
         });
 
         pop.showAtLocation(root, Gravity.TOP | Gravity.END, dp(4), dp(52));
@@ -4069,6 +4112,16 @@ public class MainActivity extends Activity {
             case 35: // Sites & categories page
                 if (cur != null) cur.wv.loadUrl("file:///android_asset/sites.html");
                 break;
+            case 36: { // Test & Tune sites + show last report
+                new AlertDialog.Builder(this)
+                    .setTitle("Auto-tune sites")
+                    .setMessage(SiteTester.lastReport(this))
+                    .setPositiveButton("Test & tune now", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w2) { startTuneRun(false); } })
+                    .setNegativeButton("Close", null)
+                    .show();
+                break;
+            }
         }
     }
 
@@ -4233,6 +4286,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        ui.postDelayed(this::maybeAutoTune, 4000);   // overnight-on-Wi-Fi site auto-tune
         try {
             if (sensors == null) sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
             Sensor ls = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);

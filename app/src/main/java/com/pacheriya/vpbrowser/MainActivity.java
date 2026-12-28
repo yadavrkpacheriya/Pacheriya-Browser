@@ -4112,13 +4112,26 @@ public class MainActivity extends Activity {
             case 35: // Sites & categories page
                 if (cur != null) cur.wv.loadUrl("file:///android_asset/sites.html");
                 break;
-            case 36: { // Test & Tune sites + show last report
+            case 36: { // Test & Tune sites + show last report (copy / share)
+                final String rep = SiteTester.lastReport(this);
                 new AlertDialog.Builder(this)
                     .setTitle("Auto-tune sites")
-                    .setMessage(SiteTester.lastReport(this))
+                    .setMessage(rep)
                     .setPositiveButton("Test & tune now", new DialogInterface.OnClickListener() {
                         public void onClick(DialogInterface d, int w2) { startTuneRun(false); } })
-                    .setNegativeButton("Close", null)
+                    .setNeutralButton("Copy", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w2) {
+                            try { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                                .setPrimaryClip(android.content.ClipData.newPlainText("tune report", rep));
+                                toast("Report copied — paste it to Claude"); } catch (Throwable e) {}
+                        } })
+                    .setNegativeButton("Share", new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w2) {
+                            try { Intent sh = new Intent(Intent.ACTION_SEND); sh.setType("text/plain");
+                                sh.putExtra(Intent.EXTRA_SUBJECT, "Pacheriya site auto-tune report");
+                                sh.putExtra(Intent.EXTRA_TEXT, rep);
+                                startActivity(Intent.createChooser(sh, "Share report")); } catch (Throwable e) {}
+                        } })
                     .show();
                 break;
             }
@@ -4286,7 +4299,16 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        ui.postDelayed(this::maybeAutoTune, 4000);   // overnight-on-Wi-Fi site auto-tune
+        // First run after this update: kick off one tuning pass now (any network/time),
+        // so the user gets results today. After that it's overnight-on-Wi-Fi.
+        ui.postDelayed(new Runnable() { public void run() {
+            try {
+                if (!sp.getBoolean("first_tune_done", false)) {
+                    sp.edit().putBoolean("first_tune_done", true).apply();
+                    startTuneRun(false);
+                } else maybeAutoTune();
+            } catch (Throwable e) {}
+        } }, 5000);
         try {
             if (sensors == null) sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
             Sensor ls = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);

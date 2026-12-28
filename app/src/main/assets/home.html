@@ -33,7 +33,9 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple
 .tile{display:flex;align-items:center;gap:10px;padding:16px 14px;border-radius:16px;background:var(--card);
   border:1px solid var(--rim);color:#f2f2f2;text-decoration:none;font-size:15px;font-weight:600}
 .tile.full{grid-column:1 / -1;background:linear-gradient(135deg,rgba(255,194,51,.14),rgba(255,194,51,.05));border-color:rgba(255,194,51,.22);color:var(--acc)}
-.tile .ic{font-size:20px}
+.tile .ic{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:rgba(255,194,51,.12);flex:none}
+.tile .ic svg{display:block}
+.tile{gap:12px}
 .tile:active{border-color:rgba(255,194,51,.4)}
 </style></head>
 <body>
@@ -57,11 +59,11 @@ body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple
 <button type="submit">&#10140;</button>
 </form>
 <div class="tiles">
-  <a href="sites.html" class="tile full"><span class="ic">&#127760;</span> Browse Sites &amp; Categories</a>
-  <a href="assistant.html" class="tile"><span class="ic">&#10024;</span> Assistant</a>
-  <a href="finder.html" class="tile"><span class="ic">&#127909;</span> Video finder</a>
-  <a href="manga.html" class="tile"><span class="ic">&#128214;</span> Manga reader</a>
-  <a href="history.html" class="tile"><span class="ic">&#128336;</span> History</a>
+  <a href="sites.html" class="tile full"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFC233" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18'/></svg></span> Browse Sites &amp; Categories</a>
+  <a href="assistant.html" class="tile"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFC233" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/></svg></span> Assistant</a>
+  <a href="finder.html" class="tile"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFC233" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x='2' y='6' width='14' height='12' rx='2'/><path d='M16 10l6-3v10l-6-3'/></svg></span> Video finder</a>
+  <a href="manga.html" class="tile"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFC233" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M4 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3-7 3z'/></svg></span> Manga reader</a>
+  <a href="history.html" class="tile"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFC233" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg></span> History</a>
 </div>
 </div>
 <script>

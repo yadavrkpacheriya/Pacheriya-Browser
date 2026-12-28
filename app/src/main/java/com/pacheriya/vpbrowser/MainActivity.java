@@ -2280,6 +2280,7 @@ public class MainActivity extends Activity {
         // The tester uses its own built-in catalog (20 categories x 5 sites), so no user
         // list is needed - it always tests a varied, categorized mix.
         if (tester == null) tester = new SiteTester(this);
+        tester.attachHost(content);   // attach the hidden tester WebView so it renders
         if (!auto) toast("Testing 20 categories (5 sites each) in the background…");
         tester.start(new java.util.ArrayList<String>());
         sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
@@ -4357,6 +4358,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        try { if (tester != null && tester.isRunning()) tester.stop(); } catch (Throwable e) {}   // don't run heavy test while backgrounded
         try { if (sensors != null) sensors.unregisterListener(luxListener); } catch (Exception e) { /* ignore */ }
         CookieManager.getInstance().flush();
         JSONArray saved = new JSONArray();
@@ -4444,6 +4446,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (playing) { playing = false; BgService.release(this); }
+        try { if (tester != null) tester.stop(); } catch (Throwable e) {}
         stopTunnelOnExit();
         for (Tab t : tabs) { try { t.wv.destroy(); } catch (Exception e) { /* ignore */ } }
         super.onDestroy();

@@ -71,6 +71,13 @@ public class SiteTester {
 
     SiteTester(Context c) { ctx = c; sp = c.getSharedPreferences("vpb", Context.MODE_PRIVATE); }
 
+    boolean isRunning() { return running; }
+    void stop() {   // called when the app is backgrounded/closed - abort cleanly, keep partial report
+        if (!running) return;
+        try { report.append("\n(stopped early - tested ").append(idx).append(" sites)\n"); } catch (Throwable e) {}
+        finish();
+    }
+
     static boolean onWifi(Context c) {
         try {
             ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -94,27 +101,54 @@ public class SiteTester {
         ui.post(this::buildWebViewAndGo);
     }
 
+    private android.view.ViewGroup host;
+    void attachHost(android.view.ViewGroup h) { host = h; }   // container to add the hidden WebView to
     private void buildWebViewAndGo() {
         try {
             wv = new WebView(ctx);
             wv.getSettings().setJavaScriptEnabled(true);
             wv.getSettings().setDomStorageEnabled(true);
             wv.getSettings().setLoadsImagesAutomatically(true);
-            wv.setWebViewClient(new WebViewClient());
-            // 1x1 offscreen; never attached to a visible layout
-            wv.layout(0, 0, 1080, 1920);
+            wv.setWebViewClient(new WebViewClient() {
+                // A heavy test site can kill the renderer. WITHOUT this, Android crashes the
+                // whole app. Catch it, skip that site, and carry on with the next.
+                @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                    try {
+                        if (v.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) v.getParent()).removeView(v);
+                        v.destroy();
+                    } catch (Throwable e) {}
+                    if (wv == v) wv = null;
+                    if (running) {
+                        // the tester's WebView died - rebuild it and resume from the next site
+                        try { report.append("    (renderer died on ").append(idx < sites.size() ? sites.get(idx) : "?").append(" - skipped)\n"); } catch (Throwable e) {}
+                        idx++;
+                        ui.postDelayed(new Runnable() { public void run() { if (running) buildWebViewAndGo(); } }, 800);
+                    }
+                    return true;   // handled - do NOT crash the app
+                }
+            });
+            // Attach a real (but invisible, 1px) WebView so it actually RENDERS - an
+            // un-attached WebView won't load images, which would make every site look broken.
+            if (host != null) {
+                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(2, 2);
+                wv.setAlpha(0f);
+                try { host.addView(wv, lp); } catch (Throwable e) { wv.layout(0, 0, 1080, 1920); }
+            } else {
+                wv.layout(0, 0, 1080, 1920);
+            }
             next();
         } catch (Throwable e) { finish(); }
     }
 
     private void next() {
-        if (!running) return;
+        if (!running || wv == null) return;
         if (idx >= sites.size()) { finish(); return; }
         profile = 0;
         testCurrent();
     }
 
     private void testCurrent() {
+        if (!running || wv == null) return;                       // tester stopped/destroyed
         final String host = sites.get(idx);
         final String url = host.startsWith("http") ? host : "https://" + host;
         try {
@@ -125,7 +159,8 @@ public class SiteTester {
 
         // after the page has had time to settle, probe health
         ui.postDelayed(new Runnable() { public void run() {
-            if (!running) return;
+            if (!running || wv == null) return;                   // guard: WebView may be destroyed
+            try {
             wv.evaluateJavascript(HEALTH_JS, new android.webkit.ValueCallback<String>() {
                 public void onReceiveValue(String v) {
                     boolean ok = v != null && v.contains("\"ok\":true");
@@ -140,6 +175,7 @@ public class SiteTester {
                     }
                 }
             });
+            } catch (Throwable e) { recordAndAdvance(sites.get(idx), -1, "probe error"); }
         } }, PER_PROFILE_MS);
     }
 
@@ -184,7 +220,9 @@ public class SiteTester {
             try { AdBlock.setProfile("https://" + host, winProfile); tuned++; } catch (Throwable e) {}
         }
         idx++;
-        ui.postDelayed(this::next, 400);
+        // free memory between sites so 100 pages don't accumulate and OOM
+        try { if (wv != null) { wv.loadUrl("about:blank"); wv.clearHistory(); } } catch (Throwable e) {}
+        ui.postDelayed(this::next, 600);
     }
 
     private void finish() {
@@ -197,7 +235,7 @@ public class SiteTester {
               .append("Auto-tuned to a safer profile: ").append(tuned).append("\n")
               .append("Total tested: ").append(idx).append("\n");
         try { sp.edit().putString("tune_report", report.toString()).apply(); } catch (Throwable e) {}
-        try { if (wv != null) { wv.stopLoading(); wv.destroy(); wv = null; } } catch (Throwable e) {}
+        try { if (wv != null) { wv.stopLoading(); if (wv.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) wv.getParent()).removeView(wv); wv.destroy(); wv = null; } } catch (Throwable e) {}
     }
 
     static String liveHealthJs() { return HEALTH_JS; }

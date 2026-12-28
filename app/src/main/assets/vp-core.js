@@ -256,6 +256,7 @@
     }
     function killAdBoxes() {
       try {
+        if (window.__vpSkip) return;   // relaxed/clean site: do not touch the DOM
         var all = document.querySelectorAll('div,section,aside,ins,span,p,a');
         for (var i = 0; i < all.length; i++) {
           var el = all[i];

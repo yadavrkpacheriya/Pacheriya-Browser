@@ -1132,6 +1132,11 @@ public class MainActivity extends Activity {
                 if (t.swipe != null) t.swipe.setEnabled(true);
                 if (u != null && !u.startsWith("http")) t.pageHost = null;   // own page / file: no "previous site" for the redirect guard
                 try { t.adOff = adAllowed(Uri.parse(u).getHost()); } catch (Throwable e) { t.adOff = false; }   // per-site ad-blocker allowance
+                // A site that was auto-healed (relaxed) runs like Clean mode: tell the
+                // injected scripts to go passive too, so neither the blocker nor the DOM
+                // scripts can interfere - it just loads, same as Clean mode.
+                try { if (u != null && u.startsWith("http") && AdBlock.isRelaxed(u))
+                        v.evaluateJavascript("window.__vpSkip=true;", null); } catch (Throwable e) {}
                 t.loadStart = System.currentTimeMillis();
                 // Present a clean Chrome UA on sign-in hosts so Google/Microsoft accept the in-app WebView (no other browser needed).
                 try {
@@ -2871,12 +2876,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void selfHeal() {
             try {
                 if (t == null || t.url == null || !t.url.startsWith("http")) return;
-                if (t.adOff || t.clean) return;                 // blocker already off here
-                if (AdBlock.isRelaxed(t.url)) return;           // already relaxed
+                if (t.clean) return;                            // already full clean here
+                if (AdBlock.isRelaxed(t.url)) return;           // already relaxed - give it a chance
                 final String u = t.url;
-                AdBlock.relaxSite(u);
+                AdBlock.relaxSite(u);                           // step 1: relax the blocker for this site (persisted)
                 ui.post(new Runnable() { public void run() {
-                    toast("Fixed site loading — ad blocker relaxed here");
+                    toast("Fixing site — loading it clean");
                     if (cur != null) cur.wv.reload();
                 } });
             } catch (Throwable e) {}

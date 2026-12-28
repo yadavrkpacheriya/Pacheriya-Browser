@@ -1002,7 +1002,12 @@ public class MainActivity extends Activity {
                 try {
                     java.util.Map<String, String> hdr = r.getRequestHeaders();
                     String acc = hdr != null ? hdr.get("Accept") : null;
-                    if (acc != null && acc.startsWith("image/")) imgReq = true;
+                    if (acc == null && hdr != null) acc = hdr.get("accept");   // header map can be case-sensitive
+                    // images/media/stylesheet requests are page CONTENT - treat leniently so
+                    // the soft blocklists never break thumbnails/video (Accept header is the
+                    // reliable signal; extensions miss extension-less CDN thumbnail URLs)
+                    if (acc != null) { String la = acc.toLowerCase();
+                        if (la.startsWith("image/") || la.contains("image/") || la.startsWith("video/") || la.startsWith("audio/") || la.contains("text/css")) imgReq = true; }
                     else { String lu = u.toLowerCase(); int qx = lu.indexOf('?'); if (qx > 0) lu = lu.substring(0, qx);
                            if (lu.matches(".*\\.(jpe?g|png|gif|webp|avif|bmp|svg|ico)$")) imgReq = true; }
                 } catch (Throwable e) {}

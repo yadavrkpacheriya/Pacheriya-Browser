@@ -168,6 +168,24 @@ final class AdBlock {
         for (String k : HOST_KEYWORDS) if (h.contains(k)) return true;   // catch ad networks on any sub/variant domain
         return false;
     }
+    // An ad-ish subdomain prefix: ads., adserver., track., pixel., analytics., etc.
+    private static final String[] AD_SUB = {
+        "ads.", "ad.", "adserver.", "adservice.", "adsystem.", "adnxs.", "track.", "tracker.",
+        "tracking.", "pixel.", "analytics.", "stat.", "stats.", "metric.", "metrics.", "telemetry.",
+        "beacon.", "collect.", "banner.", "banners.", "popunder.", "promo.", "sponsor."
+    };
+    private static boolean adSubdomain(String h) {
+        for (String s : AD_SUB) if (h.startsWith(s) || h.contains("." + s)) return true;
+        return false;
+    }
+    private static final String[] AD_PATH = {
+        "/ads/", "/ad/", "/adserver", "/adframe", "/advert", "/banner", "/popunder", "/sponsor",
+        "/track", "/pixel", "/analytics", "/telemetry", "/beacon", "/collect", "/doubleclick"
+    };
+    private static boolean adPathish(String low) {
+        for (String p : AD_PATH) if (low.contains(p)) return true;
+        return false;
+    }
     private static boolean extraHost(String h) {
         java.util.Set<String> ex = extra;
         if (ex.isEmpty()) return false;
@@ -352,8 +370,13 @@ final class AdBlock {
             if (builtInHost(h)) return true;                     // definite ad/tracker host
             for (String p : PATHS) if (low.contains(p)) return true;   // definite ad path
             if (isImage || mediaLike(h, low)) return false;      // image/media from a non-ad host: let it load
-            if (learnedHost(h)) return true;                     // learned ad domains (non-media only)
-            return extraHost(h);
+            // Soft signals (self-learned + downloaded lists) only block a request that ALSO
+            // has an ad-ish shape (third-party subdomain like ads./track./pixel., or an ad
+            // path). A bare host match is NOT enough - that is what kept killing a site's own
+            // thumbnail CDN after the learner wrongly learned it. Content always loads.
+            boolean adShape = adSubdomain(h) || adPathish(low);
+            if (adShape && (learnedHost(h) || extraHost(h))) return true;
+            return false;
         } catch (Exception e) { return false; }
     }
 }

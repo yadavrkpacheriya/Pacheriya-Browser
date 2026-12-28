@@ -3055,6 +3055,33 @@ public class MainActivity extends Activity {
         }
         // Page health verdict from the injected script -> drives the auto-profile ladder.
         @JavascriptInterface public void tuneNow() { ui.post(new Runnable() { public void run() { startTuneRun(false); } }); }
+        // Diagnose the CURRENT live site on demand: gather the full picture (ads, video,
+        // downloadable media, broken images, speed, profile) and show it.
+        @JavascriptInterface public void diagnoseSite() {
+            ui.post(new Runnable() { public void run() {
+                try {
+                    // diagnose the current web tab, or the most recent http tab (diag.html is
+                    // an app page, so fall back to the last real site the user was on)
+                    Tab web = (cur != null && cur.url != null && cur.url.startsWith("http")) ? cur : null;
+                    if (web == null) { for (int i = tabs.size() - 1; i >= 0; i--) { Tab tb = tabs.get(i); if (tb.url != null && tb.url.startsWith("http")) { web = tb; break; } } }
+                    if (web == null) { toast("Open a website first, then diagnose"); return; }
+                    final Tab wt = web;
+                    final String site = wt.url;
+                    final int prof = wt.profile < 0 ? 0 : wt.profile;
+                    wt.wv.evaluateJavascript(SiteTester.liveHealthJs(), new android.webkit.ValueCallback<String>() {
+                        public void onReceiveValue(String v) {
+                            String rep = SiteTester.describeSite(site, prof, v, AdBlock.isRelaxed(site), ab(wt));
+                            new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("Site diagnosis")
+                                .setMessage(rep)
+                                .setPositiveButton("Copy", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w2) {
+                                    try { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("site diag", rep)); toast("Copied"); } catch (Throwable e) {} } })
+                                .setNegativeButton("Close", null).show();
+                        }
+                    });
+                } catch (Throwable e) {}
+            } });
+        }
         @JavascriptInterface public String tuneReport() { return SiteTester.lastReport(MainActivity.this); }
         @JavascriptInterface public void pageHealth(String json) {
             try {

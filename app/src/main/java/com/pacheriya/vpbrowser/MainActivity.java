@@ -390,18 +390,18 @@ public class MainActivity extends Activity {
         // space is a page laying out at desktop width when vp-core is skipped. It only sets
         // width=device-width (what a normal mobile browser does) - no ad logic, no risk.
         // Gated by window.__vpDesktop, which native sets true only for desktop-mode tabs.
+        // Mobile viewport enforcer: ensure a viewport meta exists ONCE, and ONLY if the page
+        // doesn't already have one. No MutationObserver, no re-setting - an observer that kept
+        // rewriting the meta on wtr-lab's React updates blanked the page. If the site ships its
+        // own viewport meta we leave it completely alone.
         String vpMeta =
             "(function(){try{" +
-            // Desktop mode is detectable from our desktop UA (contains 'X11; Linux x86_64').
-            // In that case leave the page's own viewport alone so desktop layout can render.
-            "var DESK=/X11; Linux x86_64/.test(navigator.userAgent)||window.__vpDesktop;if(DESK)return;" +
-            "function fx(){try{var m=document.querySelector('meta[name=viewport]');" +
-            "if(!m){m=document.createElement('meta');m.name='viewport';if(document.head)document.head.appendChild(m);}" +
-            "var want='width=device-width, initial-scale=1, viewport-fit=cover';" +
-            "if(m.getAttribute('content')!==want)m.setAttribute('content',want);}catch(e){}}" +
-            "fx();document.addEventListener('DOMContentLoaded',fx);" +
-            "try{var mo=new MutationObserver(function(){fx();});if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});" +
-            "setTimeout(function(){try{mo.disconnect();}catch(e){}},8000);}catch(e){}" +
+            "if(/X11; Linux x86_64/.test(navigator.userAgent)||window.__vpDesktop)return;" +
+            "function ensure(){try{if(document.querySelector('meta[name=viewport]'))return;" +
+            "var m=document.createElement('meta');m.name='viewport';" +
+            "m.content='width=device-width, initial-scale=1, viewport-fit=cover';" +
+            "(document.head||document.documentElement).appendChild(m);}catch(e){}}" +
+            "ensure();document.addEventListener('DOMContentLoaded',ensure,{once:true});" +
             "}catch(e){}})();\n";
         // guard css + player IIFEs so they also no-op on auth pages
         String g = "if(!window.__vpSkip){", gz = "}\n";
@@ -4604,23 +4604,12 @@ public class MainActivity extends Activity {
                 tb.wv.requestLayout();
                 tb.wv.postDelayed(new Runnable() { public void run() {
                     try { tb.wv.evaluateJavascript(
+                        // Only fire a resize event + call our own fixer if present. Do NOT rewrite
+                        // the site's viewport meta on rotate - that blanked React sites like wtr-lab.
                         "(function(){try{window.dispatchEvent(new Event('resize'));" +
-                        // Re-assert the mobile viewport directly (works in Clean mode too, where
-                        // __vpFixViewport doesn't exist) so rotating never leaves black side space.
-                        "if(!/X11; Linux x86_64/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');" +
-                        "if(!m){m=document.createElement('meta');m.name='viewport';if(document.head)document.head.appendChild(m);}" +
-                        "m.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');}" +
-                        "if(window.__vpFixViewport)window.__vpFixViewport();" +
-                        "window.scrollBy(0,1);window.scrollBy(0,-1);}catch(e){}})();", null);   // nudge reflow
+                        "if(window.__vpFixViewport)window.__vpFixViewport();}catch(e){}})();", null);
                     } catch (Throwable e) {}
                 } }, 180);
-                // second pass after layout fully settles (some sites restore their own meta late)
-                tb.wv.postDelayed(new Runnable() { public void run() {
-                    try { tb.wv.evaluateJavascript(
-                        "(function(){try{if(!/X11; Linux x86_64/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');" +
-                        "if(m)m.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');}}catch(e){}})();", null);
-                    } catch (Throwable e) {}
-                } }, 650);
             }
         } catch (Throwable e) {}
     }

@@ -355,7 +355,10 @@ final class AdBlock {
     }
 
     /** Registrable domain: last two labels (good enough to pin an ad network across subdomains). */
-    private static String registrable(String h) {
+    private static String registrable(String h) { return regDomain(h); }
+    /** Registrable domain (last two labels). Public so MainActivity shares one definition. */
+    public static String regDomain(String h) {
+        if (h == null) return "";
         String[] p = h.split("\\.");
         if (p.length < 2) return h;
         return p[p.length - 2] + "." + p[p.length - 1];

@@ -75,6 +75,9 @@ public class SiteTester {
     private boolean paused = false;
     private Runnable onDone;
     void setOnDone(Runnable r) { onDone = r; }
+    interface Progress { void onStep(int done, int total, String host); }
+    private Progress progress;
+    void setProgress(Progress p) { progress = p; }
     // Background: PAUSE (don't abort) - offscreen WebViews can't render, so we hold and
     // resume where we left off when the app returns. The run is preserved, not lost.
     void pause() { paused = true; }
@@ -136,15 +139,25 @@ public class SiteTester {
                     return true;   // handled - do NOT crash the app
                 }
             });
-            // Attach a real (but invisible, 1px) WebView so it actually RENDERS - an
-            // un-attached WebView won't load images, which would make every site look broken.
+            // Attach a real WebView so it actually RENDERS - an un-attached WebView won't
+            // load images, which would make every site look broken. It must have a REALISTIC
+            // viewport (phone-sized), or pages lay out wrong (the "page wider than screen"
+            // bug) and read as broken. The host window is invisible (1px overlay, or alpha 0
+            // in-app), so size the WebView to a real phone viewport and just hide it.
+            int dp = (int) ctx.getResources().getDisplayMetrics().density;
+            int vw = 412 * (dp > 0 ? dp : 1);   // ~Pixel logical width in px
+            int vh = 915 * (dp > 0 ? dp : 1);
             if (host != null) {
-                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(2, 2);
+                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(vw, vh);
                 wv.setAlpha(0f);
-                try { host.addView(wv, lp); } catch (Throwable e) { wv.layout(0, 0, 1080, 1920); }
+                try { host.addView(wv, lp); } catch (Throwable e) { wv.layout(0, 0, vw, vh); }
             } else {
-                wv.layout(0, 0, 1080, 1920);
+                wv.layout(0, 0, vw, vh);
             }
+            // Force a real measure/layout so the overlay's 1px window doesn't collapse it.
+            try { wv.measure(android.view.View.MeasureSpec.makeMeasureSpec(vw, android.view.View.MeasureSpec.EXACTLY),
+                             android.view.View.MeasureSpec.makeMeasureSpec(vh, android.view.View.MeasureSpec.EXACTLY));
+                  wv.layout(0, 0, vw, vh); } catch (Throwable e) {}
             next();
         } catch (Throwable e) { finish(); }
     }
@@ -234,6 +247,7 @@ public class SiteTester {
             try { AdBlock.setProfile("https://" + host, winProfile); tuned++; } catch (Throwable e) {}
         }
         idx++;
+        try { if (progress != null) progress.onStep(idx, sites != null ? sites.size() : PER_RUN, idx < (sites != null ? sites.size() : 0) ? sites.get(idx) : ""); } catch (Throwable e) {}
         // free memory between sites so 100 pages don't accumulate and OOM
         try { if (wv != null) { wv.loadUrl("about:blank"); wv.clearHistory(); } } catch (Throwable e) {}
         ui.postDelayed(this::next, 600);

@@ -113,6 +113,7 @@ public class MainActivity extends Activity {
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
         boolean cf;        // a Cloudflare / bot-check challenge is currently running on this tab
         boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
+        boolean tunnelRetried; // we've already auto-tunnel-retried this page load (reset per navigation)
         int profile = -1;  // active loading profile for THIS tab's site (-1 = not applied yet)
         boolean probing;   // currently climbing the profile ladder to find one that works
         long profTs;       // when the current profile was applied (to debounce health reports)
@@ -320,6 +321,7 @@ public class MainActivity extends Activity {
         AdBlock.init(getApplicationContext());   // load (and weekly refresh) the downloaded ad-server lists
         try { BuildBuild.CODE = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Throwable e) { /* ignore */ }
         sp = getSharedPreferences("vpb", MODE_PRIVATE);
+        loadBlockedLearned();   // hosts the ISP has reset before → tunnel them before first load
         adblock = sp.getBoolean("adblock", true);
         wantLand = sp.getBoolean("autoland", true);
         orientLock = sp.getInt("orientlock", 0);
@@ -1132,6 +1134,9 @@ public class MainActivity extends Activity {
                 // error page instead of retrying the real site. So skip the URL update for
                 // data: pages, but still run the rest of the page-start cleanup below.
                 if (u == null || !u.startsWith("data:")) t.url = u;
+                // Clear the per-page tunnel-retry guard when a genuinely new page begins
+                // (not the data: error page, not the tunnel retry which fires within ~4s).
+                if (u != null && u.startsWith("http") && System.currentTimeMillis() - t.profTs > 6000) t.tunnelRetried = false;
                 if (u != null && u.startsWith("http")) maybeAutoTunnel(u);   // auto-tunnel for ISP-blocked sites
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
@@ -1210,6 +1215,32 @@ public class MainActivity extends Activity {
                     if (!alt.equals(r.getUrl().toString())) { v.loadUrl(alt); return; }
                 }
                 String fu = r.getUrl().toString();
+                // --- ISP reset/timeout recovery: learn the host and retry THROUGH the tunnel once ---
+                String desc = String.valueOf(e.getDescription());
+                boolean resetLike = desc.contains("CONNECTION_RESET") || desc.contains("CONNECTION_REFUSED")
+                                 || desc.contains("CONNECTION_TIMED_OUT") || desc.contains("CONNECTION_CLOSED")
+                                 || desc.contains("SSL") || desc.contains("TIMED_OUT");
+                boolean lan = fu.contains("://192.168.") || fu.contains("://10.") || fu.contains("://127.");
+                if (resetLike && fu.startsWith("https") && !lan && sp.getBoolean("autotunnel", true)) {
+                    try {
+                        String eh = Uri.parse(fu).getHost();
+                        if (!t.tunnelRetried) {           // only once per page, no loop
+                            t.tunnelRetried = true;
+                            rememberBlocked(eh);           // next time we tunnel BEFORE the first load
+                            if (!WarpTunnel.isUp(MainActivity.this)) {
+                                toast("Network blocked this site — switching to the Secure tunnel…");
+                                toggleTunnel(true);
+                                final String retry = fu;
+                                ui.postDelayed(new Runnable() { public void run() {
+                                    if (cur != null && cur.wv == v && WarpTunnel.isUp(MainActivity.this)) v.loadUrl(retry);
+                                } }, 3800);
+                                return;                    // don't paint the error page; the retry will replace it
+                            } else {
+                                v.loadUrl(fu); return;     // tunnel already up: one clean retry
+                            }
+                        }
+                    } catch (Throwable ex) {}
+                }
                 String html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='background:#111;color:#eee;font-family:sans-serif;padding:28px'>"
                     + "<h2>Can't open this page</h2><p style='color:#f88'>" + android.text.TextUtils.htmlEncode(String.valueOf(e.getDescription())) + "</p>"
                     + "<p style='color:#999;word-break:break-all'>" + android.text.TextUtils.htmlEncode(fu) + "</p>"
@@ -2164,14 +2195,33 @@ public class MainActivity extends Activity {
     // Hosts India's ISPs commonly block with a connection-reset. Opening one of these
     // with the tunnel off just fails, so we auto-turn-on the Secure tunnel first.
     private static final String[] GEO_BLOCKED = {
-        "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com",
+        "pornhub.com", "pornhub.org", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com",
         "youporn.com", "spankbang.com", "tnaflix.com", "hclips.com", "txxx.com",
+        "eporner.com", "qorno.com", "fapnfuck.com", "w1mp.com", "chaturbate.com",
         "1337x.to", "thepiratebay.org", "yts.mx", "rarbg.to"
     };
+    // Hosts we LEARNED get reset/blocked on the plain network (persisted). Grows itself.
+    private java.util.HashSet<String> blockedLearned;
+    private void loadBlockedLearned() {
+        blockedLearned = new java.util.HashSet<>();
+        try { for (String s : sp.getString("blockedhosts", "").split("\n")) { s = s.trim(); if (!s.isEmpty()) blockedLearned.add(s); } } catch (Throwable e) {}
+    }
+    private void rememberBlocked(String host) {
+        if (host == null) return; host = host.toLowerCase();
+        String reg = AdBlock.regDomain(host);
+        if (blockedLearned == null) loadBlockedLearned();
+        if (blockedLearned.add(reg)) {
+            StringBuilder b = new StringBuilder(); for (String s : blockedLearned) b.append(s).append("\n");
+            sp.edit().putString("blockedhosts", b.toString()).apply();
+        }
+    }
     private boolean isGeoBlocked(String url) {
         try {
             String h = Uri.parse(url).getHost(); if (h == null) return false; h = h.toLowerCase();
             for (String b : GEO_BLOCKED) if (h.equals(b) || h.endsWith("." + b)) return true;
+            if (blockedLearned == null) loadBlockedLearned();
+            String reg = AdBlock.regDomain(h);
+            if (blockedLearned.contains(reg)) return true;
         } catch (Throwable e) {}
         return false;
     }
@@ -2277,18 +2327,35 @@ public class MainActivity extends Activity {
     // Start a tuning run (manual, or auto overnight on Wi-Fi).
     private void startTuneRun(final boolean auto) {
         if (auto && !SiteTester.onWifi(this)) return;           // auto runs on Wi-Fi only
-        // The tester uses its own built-in catalog (20 categories x 5 sites), so no user
-        // list is needed - it always tests a varied, categorized mix.
+        if (TesterService.isRunning()) { if (!auto) toast("A diagnosis is already running"); return; }
+        sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
+        // PREFERRED PATH: run as a foreground service with a 1px overlay WebView, so the
+        // test keeps rendering even when the phone is LOCKED or the app is closed.
+        if (TesterService.canOverlay(this)) {
+            TesterService.begin(this);
+            if (!auto) toast("Diagnosis started — runs in the background, lock the phone if you like");
+            return;
+        }
+        // Overlay permission not granted yet. Ask for it once (needed for locked-screen runs),
+        // and for THIS run fall back to the in-app tester (works while the app stays open).
+        if (!auto) requestOverlayPermission();
         if (tester == null) tester = new SiteTester(this);
         tester.attachHost(content);   // attach the hidden tester WebView so it renders
-        // keep the screen on during the test so it keeps rendering if you set the phone down
         try { getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable e) {}
         tester.setOnDone(new Runnable() { public void run() {
             try { getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable e) {}
         } });
-        if (!auto) toast("Testing 100 sites — keep the app open, screen will stay on");
+        if (!auto) toast("Testing 100 sites — keep the app open this time (grant 'Display over other apps' to run locked)");
         tester.start(new java.util.ArrayList<String>());
-        sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
+    }
+    private void requestOverlayPermission() {
+        try {
+            toast("Allow 'Display over other apps' so tests can run with the screen locked");
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable e) {}
     }
     // Load sites.html in a throwaway hidden WebView so its JS writes the default site
     // list into the cats pref, then run `after`.

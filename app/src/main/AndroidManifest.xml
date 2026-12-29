@@ -36,6 +36,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <application
         android:label="Pacheriya Browser"
         android:icon="@mipmap/ic_launcher"
@@ -119,6 +120,7 @@
             android:screenOrientation="fullUser"
             android:exported="false" />
         <service android:name=".TunnelGuard" android:exported="false"/>
+        <service android:name=".TesterService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <receiver android:name=".DlActionReceiver" android:exported="false"/>
     </application>
 </manifest>

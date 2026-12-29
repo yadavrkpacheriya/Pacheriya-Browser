@@ -331,7 +331,8 @@ public class MainActivity extends Activity {
         // poisoned profile store once so every site starts fresh on Normal again.
         if (sp.getInt("profiles_wiped_v", 0) < 291) {
             AdBlock.clearProfiles();
-            sp.edit().putInt("profiles_wiped_v", 291).apply();
+            sp.edit().putInt("profiles_wiped_v", 291).putString("blockedhosts", "").apply();  // also clear learned-blocked (may wrongly hold wtr-lab etc.)
+            if (blockedLearned != null) blockedLearned.clear();
         }
         adblock = sp.getBoolean("adblock", true);
         wantLand = sp.getBoolean("autoland", true);
@@ -384,9 +385,27 @@ public class MainActivity extends Activity {
             + "try{if(navigator.credentials){var _g=navigator.credentials.get?navigator.credentials.get.bind(navigator.credentials):null;"
             + "if(_g)navigator.credentials.get=function(o){try{if(o&&o.publicKey&&window.VPApp&&VPApp.needsChrome)VPApp.needsChrome('passkey');}catch(e){}return _g(o);};}}catch(e){}"
             + "})();";
+        // ALWAYS-ON mobile viewport enforcer. Runs even in Clean mode and on relaxed/auth
+        // sites (everything EXCEPT genuine desktop mode), because the #1 cause of black side
+        // space is a page laying out at desktop width when vp-core is skipped. It only sets
+        // width=device-width (what a normal mobile browser does) - no ad logic, no risk.
+        // Gated by window.__vpDesktop, which native sets true only for desktop-mode tabs.
+        String vpMeta =
+            "(function(){try{" +
+            // Desktop mode is detectable from our desktop UA (contains 'X11; Linux x86_64').
+            // In that case leave the page's own viewport alone so desktop layout can render.
+            "var DESK=/X11; Linux x86_64/.test(navigator.userAgent)||window.__vpDesktop;if(DESK)return;" +
+            "function fx(){try{var m=document.querySelector('meta[name=viewport]');" +
+            "if(!m){m=document.createElement('meta');m.name='viewport';if(document.head)document.head.appendChild(m);}" +
+            "var want='width=device-width, initial-scale=1, viewport-fit=cover';" +
+            "if(m.getAttribute('content')!==want)m.setAttribute('content',want);}catch(e){}}" +
+            "fx();document.addEventListener('DOMContentLoaded',fx);" +
+            "try{var mo=new MutationObserver(function(){fx();});if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});" +
+            "setTimeout(function(){try{mo.disconnect();}catch(e){}},8000);}catch(e){}" +
+            "}catch(e){}})();\n";
         // guard css + player IIFEs so they also no-op on auth pages
         String g = "if(!window.__vpSkip){", gz = "}\n";
-        injected = adFlag + "\n" + authGate + "\n" + asset("vp-core.js") + "\n" + g + css + gz + g + vp + gz;
+        injected = vpMeta + adFlag + "\n" + authGate + "\n" + asset("vp-core.js") + "\n" + g + css + gz + g + vp + gz;
 
         String ua = WebSettings.getDefaultUserAgent(this);
         java.util.regex.Matcher cm = Pattern.compile("Chrome/([\\d.]+)").matcher(ua);
@@ -403,7 +422,11 @@ public class MainActivity extends Activity {
         // Old-Chrome UA that XMEye / Hikvision / Dahua DVR web pages demand ("download 44.0 or earlier"); auto-used on LAN IPs.
         camUa = "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/44.0.2403.157 Safari/537.36";
         UA_FF = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
-        uaMode = sp.getInt("uamode", 0);
+        // Desktop mode is PER-TAB and OFF by default. We no longer restore a sticky global
+        // desktop toggle: that made every site render in PC mode at full width (black side
+        // space) just because Desktop was tapped once. Start every session in mobile mode.
+        uaMode = 0;
+        sp.edit().putInt("uamode", 0).apply();
 
         assetLoader = new androidx.webkit.WebViewAssetLoader.Builder().addPathHandler("/assets/", new androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)).build();
         buildUi();
@@ -4582,10 +4605,22 @@ public class MainActivity extends Activity {
                 tb.wv.postDelayed(new Runnable() { public void run() {
                     try { tb.wv.evaluateJavascript(
                         "(function(){try{window.dispatchEvent(new Event('resize'));" +
-                        "var m=document.querySelector('meta[name=viewport]');" +
-                        "if(window.__vpFixViewport)window.__vpFixViewport();}catch(e){}})();", null);
+                        // Re-assert the mobile viewport directly (works in Clean mode too, where
+                        // __vpFixViewport doesn't exist) so rotating never leaves black side space.
+                        "if(!/X11; Linux x86_64/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');" +
+                        "if(!m){m=document.createElement('meta');m.name='viewport';if(document.head)document.head.appendChild(m);}" +
+                        "m.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');}" +
+                        "if(window.__vpFixViewport)window.__vpFixViewport();" +
+                        "window.scrollBy(0,1);window.scrollBy(0,-1);}catch(e){}})();", null);   // nudge reflow
                     } catch (Throwable e) {}
                 } }, 180);
+                // second pass after layout fully settles (some sites restore their own meta late)
+                tb.wv.postDelayed(new Runnable() { public void run() {
+                    try { tb.wv.evaluateJavascript(
+                        "(function(){try{if(!/X11; Linux x86_64/.test(navigator.userAgent)){var m=document.querySelector('meta[name=viewport]');" +
+                        "if(m)m.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');}}catch(e){}})();", null);
+                    } catch (Throwable e) {}
+                } }, 650);
             }
         } catch (Throwable e) {}
     }

@@ -46,6 +46,18 @@ public class SiteTester {
         {"Streaming (paid)", "netflix.com", "primevideo.com", "hotstar.com", "zee5.com", "sonyliv.com"}
     };
     static java.util.List<String> catalogHosts() {
+        // ONE site per category (20 total) = a fast ~4-min run with full category coverage.
+        // Rotate which site per category by the day so successive runs cover different sites.
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        int day = (int) (System.currentTimeMillis() / 86400000L);
+        for (String[] row : CATALOG) {
+            int n = row.length - 1; if (n <= 0) continue;
+            out.add(row[1 + (day % n)]);
+        }
+        return out;
+    }
+    /** All sites (used only if we ever want an exhaustive run). */
+    static java.util.List<String> catalogHostsAll() {
         java.util.ArrayList<String> out = new java.util.ArrayList<>();
         for (String[] row : CATALOG) for (int i = 1; i < row.length; i++) out.add(row[i]);
         return out;
@@ -66,9 +78,11 @@ public class SiteTester {
     private final StringBuilder report = new StringBuilder();
     private int tuned = 0, okAtNormal = 0;
     private final java.util.LinkedHashMap<String, StringBuilder> byCat = new java.util.LinkedHashMap<>();
-    private static final int MAX_PROFILE = 4;
-    private static final int PER_RUN = 100;
-    private static final long PER_PROFILE_MS = 9000;   // wait up to ~9s for a profile to settle
+    // The ladder tops out at Clean (2) for testing - we never auto-tunnel from a test anyway,
+    // and Desktop/Tunnel attempts just made runs take 30-75 min. Normal -> No-adblock -> Clean.
+    private static final int MAX_PROFILE = 2;
+    private static final int PER_RUN = 20;             // 1 site per category = fast (~4 min), still full coverage
+    private static final long PER_PROFILE_MS = 6000;   // wait up to ~6s for a profile to settle
 
     SiteTester(Context c) { ctx = c; sp = c.getSharedPreferences("vpb", Context.MODE_PRIVATE); }
 
@@ -110,7 +124,7 @@ public class SiteTester {
         report.setLength(0);
         report.append("=== Site auto-tune report ===\n")
               .append("When: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date())).append("\n")
-              .append("Categories: ").append(CATALOG.length).append(" x 5 sites = ").append(sites.size()).append("\n\n");
+              .append("Categories: ").append(CATALOG.length).append(" (1 site each, rotating) = ").append(sites.size()).append(" sites\n\n");
         ui.post(this::buildWebViewAndGo);
     }
 

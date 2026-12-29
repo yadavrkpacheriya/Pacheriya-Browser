@@ -116,6 +116,7 @@ public class MainActivity extends Activity {
         boolean tunnelRetried; // we've already auto-tunnel-retried this page load (reset per navigation)
         boolean netRetried;    // we've already retried once after a NETWORK_CHANGED blip
         boolean loaded;        // this page has finished loading at least once (has content to show)
+        long reloadWindowStart; int reloadCount;   // rate-limit auto-reloads so nothing can loop the app into an ANR
         int profile = -1;  // active loading profile for THIS tab's site (-1 = not applied yet)
         boolean probing;   // currently climbing the profile ladder to find one that works
         long profTs;       // when the current profile was applied (to debounce health reports)
@@ -1148,6 +1149,10 @@ public class MainActivity extends Activity {
                 // host, start at profile 0 (full features) and let the health ladder climb.
                 if (u != null && u.startsWith("http")) {
                     int saved = AdBlock.profileOf(u);
+                    // A stored Tunnel profile (4) must NOT auto-connect the tunnel on every visit -
+                    // that was the atovio.in bounce. Cap a remembered profile at Clean (2); the
+                    // tunnel only ever comes from a real connection reset, not from a saved profile.
+                    if (saved > 2) saved = 2;
                     if (saved > 0 || t.profile < 0) applyProfile(t, saved);
                     t.probing = false;
                 }
@@ -2307,21 +2312,39 @@ public class MainActivity extends Activity {
                 t.probing = false;
                 return;
             }
-            // unhealthy - climb the ladder if we can
-            if (t.profile < MAX_PROFILE) {
+            // unhealthy - climb the ladder, but NEVER past Clean (2) from a health check.
+            // Profiles 3 (Desktop) and 4 (Tunnel) are too disruptive to apply to an ordinary
+            // page that merely looks a bit unhealthy - the tunnel is ONLY for sites that get a
+            // hard connection reset (handled in onReceivedError), never here. This was the
+            // atovio.in loop: a fine shopping page got force-climbed to Clean+Tunnel, which
+            // reloaded, re-probed, and bounced forever.
+            final int HEALTH_MAX = 2;   // Normal -> No-adblock -> Clean, then stop
+            if (t.profile < HEALTH_MAX) {
                 final int next = t.profile + 1;
                 t.probing = true;
                 applyProfile(t, next);
                 final String u = t.url;
-                ui.post(new Runnable() { public void run() { if (cur != null && cur == t && cur.url != null && cur.url.equals(u)) cur.wv.reload(); } });
+                ui.post(new Runnable() { public void run() { if (cur != null && cur == t && cur.url != null && cur.url.equals(u)) safeReload(cur); } });
             } else {
-                // exhausted - keep the last (most permissive) profile; remember it
-                AdBlock.setProfile(t.url, MAX_PROFILE); t.probing = false;
+                // reached Clean and still flagged unhealthy: the probe is likely wrong for this
+                // site (lazy images, slow widgets). Lock Clean and STOP - do not touch the tunnel.
+                AdBlock.setProfile(t.url, HEALTH_MAX); t.probing = false;
             }
         } catch (Throwable e) {}
     }
     private long lastTuneToast = 0;
     private void toastOnce(String m) { long n = System.currentTimeMillis(); if (n - lastTuneToast > 10000) { lastTuneToast = n; toast(m); } }
+    /** Reload a tab's page, but never more than 4 times in 30s - a hard rail against any
+     *  reload loop freezing the app (ANR). Returns false if the limit was hit. */
+    private boolean safeReload(Tab t) {
+        if (t == null || t.wv == null) return false;
+        long now = System.currentTimeMillis();
+        if (now - t.reloadWindowStart > 30000) { t.reloadWindowStart = now; t.reloadCount = 0; }
+        if (t.reloadCount >= 4) { t.probing = false; return false; }   // give up; stop looping
+        t.reloadCount++;
+        t.wv.reload();
+        return true;
+    }
 
     private SiteTester tester;
     // Collect hosts from the saved site list (cats pref JSON) for the auto-tester.
@@ -2427,6 +2450,9 @@ public class MainActivity extends Activity {
     }
 
     private void toggleTunnel(boolean on) {
+        // A manual tunnel change must stop any health-probe climb, so it can't immediately
+        // reload and fight the user's choice.
+        if (cur != null) cur.probing = false;
         if (!on) { startTunnel(false); return; }
         Intent ask = android.net.VpnService.prepare(this);
         if (ask != null) { toast("Allow the connection once - the tunnel is inside this browser"); startActivityForResult(ask, REQ_TUNNEL); }

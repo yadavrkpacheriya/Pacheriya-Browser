@@ -4358,7 +4358,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
-        try { if (tester != null && tester.isRunning()) tester.stop(); } catch (Throwable e) {}   // don't run heavy test while backgrounded
+        // NOTE: do NOT stop the tester here - onPause fires on brief focus changes
+        // (dialogs, the nav bar), which was killing the test at 0 sites. Stop only in
+        // onStop (truly backgrounded).
         try { if (sensors != null) sensors.unregisterListener(luxListener); } catch (Exception e) { /* ignore */ }
         CookieManager.getInstance().flush();
         JSONArray saved = new JSONArray();
@@ -4442,6 +4444,13 @@ public class MainActivity extends Activity {
                 } }, 180);
             }
         } catch (Throwable e) {}
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        // App truly backgrounded (not just a dialog) - stop the heavy site test so it
+        // doesn't run when Android may reclaim memory. Keeps the partial report.
+        try { if (tester != null && tester.isRunning()) tester.stop(); } catch (Throwable e) {}
     }
 
     @Override protected void onDestroy() {

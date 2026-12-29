@@ -205,9 +205,13 @@ public class SiteTester {
         try {
             org.json.JSONObject o = new org.json.JSONObject(json);
             StringBuilder s = new StringBuilder();
-            int ads = o.optInt("adsShown", 0); if (ads > 0) s.append(" ads:").append(ads);
-            int vt = o.optInt("videos", 0); if (vt > 0) s.append(" video:").append(o.optInt("videoOk", 0)).append("/").append(vt);
+            int ads = o.optInt("adsShown", 0), boxes = o.optInt("adBoxes", 0);
+            if (ads > 0) s.append(" ads:").append(ads);
+            if (boxes > 0) s.append(" adbox:").append(boxes);
+            int vt = o.optInt("videos", 0); if (vt > 0) s.append(" vid:").append(o.optInt("videoOk", 0)).append("/").append(vt);
+            if (o.optInt("hls", 0) > 0) s.append(" hls");
             int med = o.optInt("media", 0); if (med > 0) s.append(" dl:").append(med);
+            if (o.optBoolean("vpCore", false)) s.append(" vp+");
             int br = o.optInt("broken", 0); if (br > 0) s.append(" imgX:").append(br);
             int ms = o.optInt("loadMs", 0); if (ms > 0) s.append(" ").append(ms >= 1000 ? (ms/1000)+"s" : ms+"ms");
             return s.length() > 0 ? " [" + s.toString().trim() + "]" : "";
@@ -263,11 +267,23 @@ public class SiteTester {
             s.append("Images: ").append(o.optInt("loaded", 0)).append(" loaded");
             int br = o.optInt("broken", 0); if (br > 0) s.append(", ").append(br).append(" broken"); s.append("\n");
             int vt = o.optInt("videos", 0);
-            if (vt > 0) s.append("Video player: ").append(o.optInt("videoOk", 0)).append("/").append(vt).append(" ready").append("\n");
-            int med = o.optInt("media", 0);
-            s.append("Downloadable media: ").append(med > 0 ? med + " source(s) found" : "none detected").append("\n");
-            int ads = o.optInt("adsShown", 0);
-            s.append("Ads still showing: ").append(ads == 0 ? "none" : ads + " (not blocked)").append("\n");
+            if (vt > 0) {
+                s.append("Video: ").append(o.optInt("videoOk", 0)).append("/").append(vt).append(" ready");
+                if (o.optInt("playing", 0) > 0) s.append(", ").append(o.optInt("playing", 0)).append(" playing");
+                if (o.optInt("hls", 0) > 0) s.append(", HLS stream");
+                s.append("\n");
+            }
+            s.append("Player script (VP): core ").append(o.optBoolean("vpCore", false) ? "active" : "off")
+             .append(o.optBoolean("vpPlayer", false) ? ", enhancer active" : "")
+             .append(o.optBoolean("vpSkip", false) ? " (passive/clean)" : "").append("\n");
+            int med = o.optInt("media", 0), blobs = o.optInt("blobs", 0);
+            s.append("Downloadable media: ").append(med > 0 ? med + " source(s)" : "none");
+            if (blobs > 0) s.append(" (" + blobs + " blob — needs stream capture)");
+            s.append("\n");
+            int ads = o.optInt("adsShown", 0), boxes = o.optInt("adBoxes", 0);
+            s.append("Ads showing: ").append(ads == 0 ? "no ad frames" : ads + " ad frame(s)");
+            if (boxes > 0) s.append(", ").append(boxes).append(" leftover ad box(es)");
+            s.append(ads == 0 && boxes == 0 ? " — clean\n" : "\n");
             int ms = o.optInt("loadMs", 0);
             if (ms > 0) s.append("Load time: ").append(ms >= 1000 ? (ms / 1000.0) + "s" : ms + "ms").append("\n");
             int t = o.optInt("text", 0);
@@ -287,19 +303,32 @@ public class SiteTester {
     // downloadable media source exists, visible ad iframes still showing, and load time.
     private static final String HEALTH_JS =
         "(function(){try{" +
+        // --- images ---
         "var g=document.getElementsByTagName('img'),lo=0,br=0;" +
         "for(var i=0;i<g.length;i++){var im=g[i],s=im.getAttribute('src')||'';" +
         "if(!s||/^data:/.test(s))continue;var r=im.getBoundingClientRect();if(r.width<8||r.height<8)continue;" +
         "if(im.complete&&im.naturalWidth===0)br++;else if(im.naturalWidth>0)lo++;}" +
         "var t=document.body?(document.body.innerText||'').trim().length:0;" +
-        "var vids=document.getElementsByTagName('video'),vtot=vids.length,vok=0;" +
-        "for(var k=0;k<vids.length;k++){var v=vids[k];if(v.readyState>=2||v.currentSrc||v.querySelector('source'))vok++;}" +
-        "var media=0;for(var m=0;m<vids.length;m++){if(vids[m].currentSrc||vids[m].querySelector('source[src]'))media++;}" +
-        "var adf=0;var ifr=document.querySelectorAll('iframe[src],ins.adsbygoogle');" +
-        "var adre=/(doubleclick|googlesyndication|adservice|adnxs|adsystem|taboola|outbrain|popads|propeller|adsterra|exoclick|juicyads|trafficjunky|mgid|revcontent)/i;" +
-        "for(var a=0;a<ifr.length;a++){var f=ifr[a],fs=f.getAttribute('src')||'';var fr=f.getBoundingClientRect();if(fr.height<20||fr.width<20)continue;if(adre.test(fs)||f.className.indexOf('adsbygoogle')>=0)adf++;}" +
+        // --- video player: count videos, readiness, and whether OUR player script is active ---
+        "var vids=document.getElementsByTagName('video'),vtot=vids.length,vok=0,playing=0,src=0,hls=0;" +
+        "for(var k=0;k<vids.length;k++){var v=vids[k];if(v.readyState>=2||v.currentSrc||v.querySelector('source'))vok++;" +
+        "if(!v.paused&&!v.ended&&v.currentTime>0)playing++;" +
+        "var cs=v.currentSrc||'';if(cs){src++;if(/\\.m3u8/i.test(cs))hls++;}}" +
+        "var vpCore=!!window.__vpFixViewport;var vpPlus=!!(window.__vpSub!==undefined||document.getElementById('vp-cap'));" +
+        "var vpSkip=!!window.__vpSkip;" +
+        // --- downloadable media (what the fetcher could grab) ---
+        "var media=0,blobs=0;for(var m=0;m<vids.length;m++){var c2=vids[m].currentSrc||'';if(c2){media++;if(/^blob:/.test(c2))blobs++;}if(vids[m].querySelector('source[src]'))media++;}" +
+        // --- ad-blocker effectiveness: ad-network iframes/ins still VISIBLE, + leftover ad containers ---
+        "var adf=0,adboxes=0;var ifr=document.querySelectorAll('iframe[src],ins.adsbygoogle');" +
+        "var adre=/(doubleclick|googlesyndication|adservice|adnxs|adsystem|taboola|outbrain|popads|propeller|adsterra|exoclick|juicyads|trafficjunky|mgid|revcontent|hilltop|popcash|clickadu)/i;" +
+        "for(var a=0;a<ifr.length;a++){var f=ifr[a],fs=f.getAttribute('src')||'';var fr=f.getBoundingClientRect();if(fr.height<20||fr.width<20)continue;if(f.style.display==='none'||f.style.visibility==='hidden')continue;if(adre.test(fs)||f.className.indexOf('adsbygoogle')>=0||f.hasAttribute('data-ad-client'))adf++;}" +
+        // visible leftover ad containers (class/id contains ad/sponsor/banner and is sizeable)
+        "try{var cand=document.querySelectorAll('[class*=ad],[id*=ad],[class*=sponsor],[class*=banner]');for(var b=0;b<cand.length&&b<400;b++){var e=cand[b];var cn=(e.className+' '+e.id).toLowerCase();if(!/(^|[-_ ])(ad|ads|advert|sponsor|banner|promo)([-_ ]|$)/.test(cn))continue;var rr=e.getBoundingClientRect();if(rr.height>40&&rr.width>40&&e.offsetParent!==null)adboxes++;}}catch(e){}" +
+        // --- popups/redirects attempted (our guards count these natively; here just note window.open hooks) ---
         "var load=0;try{var nav=performance.getEntriesByType('navigation')[0];if(nav)load=Math.round(nav.loadEventEnd||nav.duration||0);}catch(e){}" +
         "var bad=br>=4&&br>lo;var empty=t<40&&lo===0&&g.length<2;" +
-        "return JSON.stringify({ok:(!bad&&!empty),loaded:lo,broken:br,text:t,videos:vtot,videoOk:vok,media:media,adsShown:adf,loadMs:load});" +
+        "return JSON.stringify({ok:(!bad&&!empty),loaded:lo,broken:br,text:t," +
+        "videos:vtot,videoOk:vok,playing:playing,vsrc:src,hls:hls,media:media,blobs:blobs," +
+        "adsShown:adf,adBoxes:adboxes,vpCore:vpCore,vpPlayer:vpPlus,vpSkip:vpSkip,loadMs:load});" +
         "}catch(e){return '{\"ok\":true}';}})();";
 }

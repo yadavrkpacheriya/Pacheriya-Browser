@@ -114,6 +114,8 @@ public class MainActivity extends Activity {
         boolean cf;        // a Cloudflare / bot-check challenge is currently running on this tab
         boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
         boolean tunnelRetried; // we've already auto-tunnel-retried this page load (reset per navigation)
+        boolean netRetried;    // we've already retried once after a NETWORK_CHANGED blip
+        boolean loaded;        // this page has finished loading at least once (has content to show)
         int profile = -1;  // active loading profile for THIS tab's site (-1 = not applied yet)
         boolean probing;   // currently climbing the profile ladder to find one that works
         long profTs;       // when the current profile was applied (to debounce health reports)
@@ -1136,7 +1138,7 @@ public class MainActivity extends Activity {
                 if (u == null || !u.startsWith("data:")) t.url = u;
                 // Clear the per-page tunnel-retry guard when a genuinely new page begins
                 // (not the data: error page, not the tunnel retry which fires within ~4s).
-                if (u != null && u.startsWith("http") && System.currentTimeMillis() - t.profTs > 6000) t.tunnelRetried = false;
+                if (u != null && u.startsWith("http") && System.currentTimeMillis() - t.profTs > 6000) { t.tunnelRetried = false; t.netRetried = false; t.loaded = false; }
                 if (u != null && u.startsWith("http")) maybeAutoTunnel(u);   // auto-tunnel for ISP-blocked sites
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
@@ -1202,6 +1204,21 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
                 if (!r.isForMainFrame()) return;
                 Diag.log("PAGE_ERROR", String.valueOf(e.getDescription()) + " :: " + r.getUrl());
+                String d0 = String.valueOf(e.getDescription());
+                // NETWORK_CHANGED = a transient wifi<->mobile blip, NOT a real failure. If the
+                // page already has content (you're reading it), do NOTHING - never reload, never
+                // show an error page. That was the Clean-mode "refreshes again and again" loop.
+                if (d0.contains("NETWORK_CHANGED")) {
+                    if (t.loaded) return;                       // already showing content: leave it
+                    if (!t.netRetried) {                         // blank page: one quiet retry after the blip
+                        t.netRetried = true;
+                        final String ru = r.getUrl().toString();
+                        ui.postDelayed(new Runnable() { public void run() {
+                            if (cur != null && cur.wv == v) v.loadUrl(ru);
+                        } }, 1500);
+                    }
+                    return;
+                }
                 try { String eh = Uri.parse(r.getUrl().toString()).getHost(); Diag.issue(MainActivity.this, "PAGE-FAIL", eh == null ? "" : eh, "didn't load: " + e.getDescription()); } catch (Exception ex) {}
                 if (t.fallback != null && r.getUrl().toString().startsWith("https://")) {
                     String fb = t.fallback;
@@ -1217,16 +1234,22 @@ public class MainActivity extends Activity {
                 String fu = r.getUrl().toString();
                 // --- ISP reset/timeout recovery: learn the host and retry THROUGH the tunnel once ---
                 String desc = String.valueOf(e.getDescription());
+                // ONLY a hard TCP reset/refusal is the ISP-block signature. NETWORK_CHANGED
+                // (wifi<->mobile switch), TIMED_OUT and plain slowness are NOT blocks - those
+                // sites (e.g. wtr-lab.com) open fine normally and must never be tunneled.
                 boolean resetLike = desc.contains("CONNECTION_RESET") || desc.contains("CONNECTION_REFUSED")
-                                 || desc.contains("CONNECTION_TIMED_OUT") || desc.contains("CONNECTION_CLOSED")
-                                 || desc.contains("SSL") || desc.contains("TIMED_OUT");
+                                 || desc.contains("CONNECTION_CLOSED");
                 boolean lan = fu.contains("://192.168.") || fu.contains("://10.") || fu.contains("://127.");
+                // Learn a host as blocked only if it resets REPEATEDLY, not on a one-off reset.
+                // And only auto-tunnel on retry if it's an already-known geo-blocked site.
                 if (resetLike && fu.startsWith("https") && !lan && sp.getBoolean("autotunnel", true)) {
                     try {
                         String eh = Uri.parse(fu).getHost();
-                        if (!t.tunnelRetried) {           // only once per page, no loop
+                        boolean known = isGeoBlocked(fu);
+                        int strikes = noteReset(eh);       // count resets for this host
+                        if (!t.tunnelRetried && (known || strikes >= 3)) {   // 3 resets = really blocked
                             t.tunnelRetried = true;
-                            rememberBlocked(eh);           // next time we tunnel BEFORE the first load
+                            if (strikes >= 3) rememberBlocked(eh);   // persist only proven blocks
                             if (!WarpTunnel.isUp(MainActivity.this)) {
                                 toast("Network blocked this site — switching to the Secure tunnel…");
                                 toggleTunnel(true);
@@ -1321,6 +1344,7 @@ public class MainActivity extends Activity {
             }
 
             @Override public void onPageFinished(WebView v, String u) {
+                if (u != null && u.startsWith("http")) t.loaded = true;   // has real content now
                 if (u.startsWith("http") && t.loadStart > 0) { long ms = System.currentTimeMillis() - t.loadStart; if (ms > 8000) { Diag.log("SLOW_PAGE", ms + "ms :: " + u); try { String sh = Uri.parse(u).getHost(); Diag.issue(MainActivity.this, "SLOW", sh == null ? "" : sh, (ms/1000) + "s to load"); } catch (Exception e) {} } }
                 String ti = v.getTitle();
                 t.title = (ti == null || ti.isEmpty()) ? u : ti;
@@ -2224,6 +2248,17 @@ public class MainActivity extends Activity {
             if (blockedLearned.contains(reg)) return true;
         } catch (Throwable e) {}
         return false;
+    }
+    // Count consecutive resets per host (in-memory) so a one-off reset doesn't brand a site blocked.
+    private final java.util.HashMap<String,int[]> resetCount = new java.util.HashMap<>();
+    private final java.util.HashMap<String,Long> resetWhen = new java.util.HashMap<>();
+    private int noteReset(String host) {
+        if (host == null) return 0; String reg = AdBlock.regDomain(host.toLowerCase());
+        long now = System.currentTimeMillis();
+        Long last = resetWhen.get(reg);
+        int c = (last != null && now - last <= 120000 && resetCount.get(reg) != null) ? resetCount.get(reg)[0] : 0;
+        c++; resetCount.put(reg, new int[]{c}); resetWhen.put(reg, now);
+        return c;
     }
     private long lastAutoTunnel = 0;
     // If the destination is a known ISP-blocked site and the tunnel is off, turn it on

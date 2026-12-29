@@ -438,19 +438,38 @@
     // text. The native side uses this verdict to pick the loading profile per site.
     function pageHealth() {
       try {
-        var imgs = document.getElementsByTagName('img'), loaded = 0, broken = 0;
+        var vh = window.innerHeight || 800, vw = window.innerWidth || 400;
+        var imgs = document.getElementsByTagName('img'), loaded = 0, broken = 0, pending = 0;
         for (var i = 0; i < imgs.length; i++) {
           var im = imgs[i], s = im.getAttribute('src') || '';
           if (!s || /^data:/.test(s)) continue;
           var r = im.getBoundingClientRect();
-          if (r.width < 8 || r.height < 8) continue;        // ignore tiny pixels/icons
-          if (im.complete && im.naturalWidth === 0) broken++; else if (im.naturalWidth > 0) loaded++;
+          if (r.width < 8 || r.height < 8) continue;          // ignore tiny pixels/icons
+          // A lazy image that hasn't entered view yet is NOT broken - it just hasn't loaded.
+          var lazy = im.loading === 'lazy' || im.hasAttribute('data-src') || im.hasAttribute('data-lazy-src') || im.hasAttribute('data-original');
+          var below = r.top > vh * 1.5;                        // well below the fold
+          if (im.complete && im.naturalWidth === 0) {
+            if (lazy || below) pending++;                      // give it the benefit of the doubt
+            else broken++;
+          } else if (im.naturalWidth > 0) loaded++;
+          else pending++;                                      // still loading
         }
         var textLen = (document.body ? (document.body.innerText || '').trim().length : 0);
-        // healthy = few broken images AND (some images loaded OR it's a text page with content)
-        var bad = broken >= 4 && broken > loaded;           // clearly image-broken
-        var empty = textLen < 40 && loaded === 0 && imgs.length < 2;  // basically nothing rendered
-        return { loaded: loaded, broken: broken, text: textLen, ok: !bad && !empty };
+        // Does the page have real structure/content? (links, forms, media, headings, articles)
+        var structure = 0;
+        try {
+          structure = document.querySelectorAll('a[href],button,input,video,form,article,h1,h2,[role=main],main,nav').length;
+        } catch (e) {}
+        var hasVideo = false;
+        try { var vs = document.getElementsByTagName('video'); for (var k = 0; k < vs.length; k++) { if (vs[k].currentSrc || vs[k].querySelector('source')) { hasVideo = true; break; } } } catch (e) {}
+        // UNHEALTHY only if the page is genuinely dead: almost no text, nothing loaded,
+        // little structure, AND a real majority of in-view images are broken. A content page
+        // (text, links, video) is HEALTHY even with some broken decorative/lazy images.
+        var aboveFoldBroken = broken;                          // broken already excludes lazy/below-fold
+        var dead = textLen < 40 && loaded === 0 && !hasVideo && structure < 5;
+        var imgWall = aboveFoldBroken >= 6 && aboveFoldBroken > (loaded + 2) && textLen < 200 && !hasVideo;
+        var ok = !dead && !imgWall;
+        return { loaded: loaded, broken: broken, pending: pending, text: textLen, structure: structure, video: hasVideo, ok: ok };
       } catch (e) { return { ok: true }; }
     }
     function reportHealth() {
@@ -460,9 +479,23 @@
         if (window.VPApp && VPApp.pageHealth) VPApp.pageHealth(JSON.stringify(h));
       } catch (e) {}
     }
-    // report health a few times as the page settles, so the ladder can judge
-    setTimeout(reportHealth, 3500);
-    setTimeout(reportHealth, 7000);
+    // Report health as the page settles. We send an OK the moment the page looks healthy
+    // (so a good page is locked in fast and never climbed), but we only send an UNHEALTHY
+    // verdict at the LATER checks, after lazy content has had time to load - so a slow page
+    // is never wrongly judged broken. The native side ignores reports <2.5s after a profile
+    // change, so these are safe.
+    function reportHealthGated(allowBad) {
+      try {
+        if (window.__vpSkip && !window.__vpProbe) return;
+        var h = pageHealth();
+        if (!h.ok && !allowBad) return;        // early pass: only report good news
+        if (window.VPApp && VPApp.pageHealth) VPApp.pageHealth(JSON.stringify(h));
+      } catch (e) {}
+    }
+    setTimeout(function () { reportHealthGated(false); }, 2500);  // fast lock-in for good pages
+    setTimeout(function () { reportHealthGated(false); }, 5000);  // still only good news
+    setTimeout(function () { reportHealthGated(true);  }, 9000);  // now a bad verdict is allowed
+    setTimeout(function () { reportHealthGated(true);  }, 14000); // final word on slow sites
     // Catch images the moment they fail OR are added later, on any site (SPA, infinite
     // scroll, dynamic galleries). One attached handler per image.
     function armImg(im) {

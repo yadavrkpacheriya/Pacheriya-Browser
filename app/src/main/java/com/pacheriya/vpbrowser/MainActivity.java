@@ -117,6 +117,7 @@ public class MainActivity extends Activity {
         boolean netRetried;    // we've already retried once after a NETWORK_CHANGED blip
         boolean loaded;        // this page has finished loading at least once (has content to show)
         long reloadWindowStart; int reloadCount;   // rate-limit auto-reloads so nothing can loop the app into an ANR
+        boolean healthLatched;  // health verdict settled for this page: ignore further reports
         int profile = -1;  // active loading profile for THIS tab's site (-1 = not applied yet)
         boolean probing;   // currently climbing the profile ladder to find one that works
         long profTs;       // when the current profile was applied (to debounce health reports)
@@ -1139,7 +1140,7 @@ public class MainActivity extends Activity {
                 if (u == null || !u.startsWith("data:")) t.url = u;
                 // Clear the per-page tunnel-retry guard when a genuinely new page begins
                 // (not the data: error page, not the tunnel retry which fires within ~4s).
-                if (u != null && u.startsWith("http") && System.currentTimeMillis() - t.profTs > 6000) { t.tunnelRetried = false; t.netRetried = false; t.loaded = false; }
+                if (u != null && u.startsWith("http") && System.currentTimeMillis() - t.profTs > 6000) { t.tunnelRetried = false; t.netRetried = false; t.loaded = false; t.healthLatched = false; }
                 if (u != null && u.startsWith("http")) maybeAutoTunnel(u);   // auto-tunnel for ISP-blocked sites
                 t.swipeOff = false;
                 if (t.swipe != null) t.swipe.setEnabled(true);
@@ -2304,10 +2305,12 @@ public class MainActivity extends Activity {
     private void onPageHealth(Tab t, boolean ok) {
         try {
             if (t == null || t.url == null || !t.url.startsWith("http")) return;
+            if (t.healthLatched) return;                                 // already settled this page; ignore further reports
             if (System.currentTimeMillis() - t.profTs < 2500) return;   // ignore reports right after applying
             if (ok) {
-                // this profile works - lock it in for the site (only if we climbed above 0,
-                // or to confirm 0 is fine we don't need to store it)
+                // this profile works - latch it so no later report can re-trigger a climb,
+                // and remember it for the site only if we had to climb above Normal.
+                t.healthLatched = true;
                 if (t.profile > 0) { AdBlock.setProfile(t.url, t.profile); toastOnce("Tuned this site so it loads right"); }
                 t.probing = false;
                 return;

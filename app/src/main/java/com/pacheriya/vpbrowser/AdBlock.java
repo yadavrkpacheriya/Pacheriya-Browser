@@ -265,6 +265,13 @@ final class AdBlock {
         try { String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return 0; Integer p = profiles.get(reg(ph.toLowerCase(Locale.ROOT))); return p == null ? 0 : p; }
         catch (Exception e) { return 0; }
     }
+    /** Wipe all learned per-site profiles (used to undo a poisoned tune run). */
+    static synchronized void clearProfiles() {
+        try {
+            profiles.clear();
+            if (profFile != null && profFile.exists()) profFile.delete();
+        } catch (Throwable e) {}
+    }
     static synchronized void setProfile(String pageUrl, int prof) {
         try {
             String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return;

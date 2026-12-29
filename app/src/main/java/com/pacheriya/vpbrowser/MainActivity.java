@@ -326,6 +326,13 @@ public class MainActivity extends Activity {
         try { BuildBuild.CODE = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Throwable e) { /* ignore */ }
         sp = getSharedPreferences("vpb", MODE_PRIVATE);
         loadBlockedLearned();   // hosts the ISP has reset before → tunnel them before first load
+        // One-time cleanup: build 290's tuner ran without rendering and saved bogus
+        // "Clean+Tunnel" for all 100 sites (wikipedia, google, github included). Wipe that
+        // poisoned profile store once so every site starts fresh on Normal again.
+        if (sp.getInt("profiles_wiped_v", 0) < 291) {
+            AdBlock.clearProfiles();
+            sp.edit().putInt("profiles_wiped_v", 291).apply();
+        }
         adblock = sp.getBoolean("adblock", true);
         wantLand = sp.getBoolean("autoland", true);
         orientLock = sp.getInt("orientlock", 0);

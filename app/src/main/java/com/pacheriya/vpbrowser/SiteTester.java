@@ -61,6 +61,7 @@ public class SiteTester {
     private WebView wv;
     private List<String> sites = new ArrayList<>();
     private int idx = 0, profile = 0;
+    private int renderFails = 0;   // consecutive sites where the WebView never painted
     private boolean running = false;
     private final StringBuilder report = new StringBuilder();
     private int tuned = 0, okAtNormal = 0;
@@ -186,6 +187,18 @@ public class SiteTester {
             try {
             wv.evaluateJavascript(HEALTH_JS, new android.webkit.ValueCallback<String>() {
                 public void onReceiveValue(String v) {
+                    boolean rendered = v != null && v.contains("\"rendered\":true");
+                    // If the WebView never actually painted, every site would read as "broken"
+                    // and we'd poison all 100 profiles. That's a tester fault (screen off /
+                    // offscreen WebView frozen), NOT the sites. Abort honestly instead.
+                    if (!rendered) {
+                        renderFails++;
+                        if (renderFails >= 3) { abortNoRender(); return; }
+                        // give this site one more profile attempt before counting it a render fail again
+                        if (profile < MAX_PROFILE) { profile++; testCurrent(); return; }
+                        recordAndAdvance(host, -1, "could not render (skipped)"); return;
+                    }
+                    renderFails = 0;
                     boolean ok = v != null && v.contains("\"ok\":true");
                     String extra = healthNote(v);
                     if (ok) {
@@ -251,6 +264,23 @@ public class SiteTester {
         // free memory between sites so 100 pages don't accumulate and OOM
         try { if (wv != null) { wv.loadUrl("about:blank"); wv.clearHistory(); } } catch (Throwable e) {}
         ui.postDelayed(this::next, 600);
+    }
+
+    /** The WebView isn't painting (screen off / offscreen frozen). Stop and say so honestly
+     *  instead of writing 100 false "broken" verdicts and poisoning every site's profile. */
+    private void abortNoRender() {
+        running = false;
+        StringBuilder r = new StringBuilder();
+        r.append("=== Site auto-tune report ===\n");
+        r.append("Could not run: the test pages did not render.\n\n");
+        r.append("This happens when the screen is off or the app was in the background and\n");
+        r.append("Android froze the hidden test view. No site results were recorded, and\n");
+        r.append("NO site settings were changed.\n\n");
+        r.append("Fix: tap 'Start test now' and keep the screen ON (don't lock the phone),\n");
+        r.append("or grant 'Display over other apps' so the test can render while locked.\n");
+        try { sp.edit().putString("tune_report", r.toString()).apply(); } catch (Throwable e) {}
+        try { if (onDone != null) ui.post(onDone); } catch (Throwable e) {}
+        try { if (wv != null) { wv.stopLoading(); if (wv.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) wv.getParent()).removeView(wv); wv.destroy(); wv = null; } } catch (Throwable e) {}
     }
 
     private void finish() {
@@ -341,8 +371,12 @@ public class SiteTester {
         // --- popups/redirects attempted (our guards count these natively; here just note window.open hooks) ---
         "var load=0;try{var nav=performance.getEntriesByType('navigation')[0];if(nav)load=Math.round(nav.loadEventEnd||nav.duration||0);}catch(e){}" +
         "var bad=br>=4&&br>lo;var empty=t<40&&lo===0&&g.length<2;" +
-        "return JSON.stringify({ok:(!bad&&!empty),loaded:lo,broken:br,text:t," +
+        // Did the WebView ACTUALLY render? (real viewport + a laid-out document). If a hidden
+        // offscreen WebView never painted (e.g. screen off), width/height are ~0 and body has
+        // no layout - we must NOT judge the site in that case, it's a tester fault not the site.
+        "var rendered=(window.innerWidth>50&&window.innerHeight>50&&document.body&&document.body.getBoundingClientRect().height>10);" +
+        "return JSON.stringify({ok:(!bad&&!empty),rendered:rendered,loaded:lo,broken:br,text:t," +
         "videos:vtot,videoOk:vok,playing:playing,vsrc:src,hls:hls,media:media,blobs:blobs," +
         "adsShown:adf,adBoxes:adboxes,vpCore:vpCore,vpPlayer:vpPlus,vpSkip:vpSkip,loadMs:load});" +
-        "}catch(e){return '{\"ok\":true}';}})();";
+        "}catch(e){return '{\"ok\":true,\"rendered\":false}';}})();";
 }

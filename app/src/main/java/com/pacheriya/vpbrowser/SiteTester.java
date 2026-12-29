@@ -72,9 +72,18 @@ public class SiteTester {
     SiteTester(Context c) { ctx = c; sp = c.getSharedPreferences("vpb", Context.MODE_PRIVATE); }
 
     boolean isRunning() { return running; }
-    void stop() {   // called when the app is backgrounded/closed - abort cleanly, keep partial report
+    private boolean paused = false;
+    private Runnable onDone;
+    void setOnDone(Runnable r) { onDone = r; }
+    // Background: PAUSE (don't abort) - offscreen WebViews can't render, so we hold and
+    // resume where we left off when the app returns. The run is preserved, not lost.
+    void pause() { paused = true; }
+    void resume() {
+        if (running && paused) { paused = false; ui.postDelayed(new Runnable() { public void run() { if (running && !paused) testCurrent(); } }, 500); }
+    }
+    void stop() {   // only on real teardown (onDestroy)
         if (!running) return;
-        try { report.append("\n(stopped early - tested ").append(idx).append(" sites)\n"); } catch (Throwable e) {}
+        try { report.append("\n(stopped - tested ").append(idx).append(" of ").append(sites.size()).append(" sites)\n"); } catch (Throwable e) {}
         finish();
     }
 
@@ -160,6 +169,7 @@ public class SiteTester {
         // after the page has had time to settle, probe health
         ui.postDelayed(new Runnable() { public void run() {
             if (!running || wv == null) return;                   // guard: WebView may be destroyed
+            if (paused) { ui.postDelayed(this, 1500); return; }   // app backgrounded - hold, retry
             try {
             wv.evaluateJavascript(HEALTH_JS, new android.webkit.ValueCallback<String>() {
                 public void onReceiveValue(String v) {
@@ -235,6 +245,7 @@ public class SiteTester {
               .append("Auto-tuned to a safer profile: ").append(tuned).append("\n")
               .append("Total tested: ").append(idx).append("\n");
         try { sp.edit().putString("tune_report", report.toString()).apply(); } catch (Throwable e) {}
+        try { if (onDone != null) ui.post(onDone); } catch (Throwable e) {}
         try { if (wv != null) { wv.stopLoading(); if (wv.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) wv.getParent()).removeView(wv); wv.destroy(); wv = null; } } catch (Throwable e) {}
     }
 

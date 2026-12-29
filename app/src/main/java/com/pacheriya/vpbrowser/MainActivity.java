@@ -2281,7 +2281,12 @@ public class MainActivity extends Activity {
         // list is needed - it always tests a varied, categorized mix.
         if (tester == null) tester = new SiteTester(this);
         tester.attachHost(content);   // attach the hidden tester WebView so it renders
-        if (!auto) toast("Testing 20 categories (5 sites each) in the background…");
+        // keep the screen on during the test so it keeps rendering if you set the phone down
+        try { getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable e) {}
+        tester.setOnDone(new Runnable() { public void run() {
+            try { getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable e) {}
+        } });
+        if (!auto) toast("Testing 100 sites — keep the app open, screen will stay on");
         tester.start(new java.util.ArrayList<String>());
         sp.edit().putLong("last_tune", System.currentTimeMillis()).apply();
     }
@@ -4374,6 +4379,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        try { if (tester != null && tester.isRunning()) tester.resume(); } catch (Throwable e) {}   // resume a paused test
         // First run after this update: kick off one tuning pass now (any network/time),
         // so the user gets results today. After that it's overnight-on-Wi-Fi.
         ui.postDelayed(new Runnable() { public void run() {
@@ -4448,9 +4454,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
-        // App truly backgrounded (not just a dialog) - stop the heavy site test so it
-        // doesn't run when Android may reclaim memory. Keeps the partial report.
-        try { if (tester != null && tester.isRunning()) tester.stop(); } catch (Throwable e) {}
+        // App backgrounded: PAUSE the test (don't abort). Offscreen WebViews can't render,
+        // so we hold and resume when the app returns - the run is preserved.
+        try { if (tester != null && tester.isRunning()) tester.pause(); } catch (Throwable e) {}
     }
 
     @Override protected void onDestroy() {

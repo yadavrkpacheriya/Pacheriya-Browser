@@ -231,15 +231,22 @@ final class AdBlock {
             }
         } catch (Throwable e) {}
     }
-    // Sites always treated like Clean mode (adblock OFF + no DOM scripts), because our
-    // ad-blocker/scripts reliably break their content. Deterministic - no learning, no guessing.
-    private static final String[] ALWAYS_RELAXED = { "wtr-lab.com", "wtr-lab.net" };
-    static boolean isRelaxed(String pageUrl) {
+    // Sites where our DOM SCRIPTS (vp-core/CSS) break the content, so we don't inject them -
+    // but the AD-BLOCKER stays ON. wtr-lab's text was hidden by the learned-selector CSS, not
+    // by the blocker, so this blocks the ad AND keeps the chapter text.
+    private static final String[] SCRIPTS_OFF = { "wtr-lab.com", "wtr-lab.net" };
+    static boolean scriptsOff(String pageUrl) {
         try {
             String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return false;
             String d = reg(ph.toLowerCase(Locale.ROOT));
-            for (String r : ALWAYS_RELAXED) if (d.equals(r)) return true;
-            return relaxed.contains(d);
+            for (String r : SCRIPTS_OFF) if (d.equals(r)) return true;
+        } catch (Exception e) {}
+        return false;
+    }
+    static boolean isRelaxed(String pageUrl) {
+        try {
+            String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return false;
+            return relaxed.contains(reg(ph.toLowerCase(Locale.ROOT)));
         } catch (Exception e) { return false; }
     }
     /** Called when a page reports its content was broken by the blocker: relax that site for good. */

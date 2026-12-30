@@ -1206,20 +1206,24 @@ public class MainActivity extends Activity {
                 // so do the same here: if this URL is relaxed and the script is still attached,
                 // remove it and reload once so the page loads with NO injected scripts at all.
                 try {
+                    // Scripts-off sites (e.g. wtr-lab): remove the DOM script bundle like Clean
+                    // mode does - but DON'T relax the ad-blocker, so ads are still blocked and the
+                    // chapter text (which our scripts were hiding) shows.
+                    boolean scriptsOff = u != null && u.startsWith("http") && AdBlock.scriptsOff(u);
                     boolean relax = u != null && u.startsWith("http") && AdBlock.isRelaxed(u);
-                    if (relax && t.sh != null) {
+                    if ((scriptsOff || relax) && t.sh != null) {
                         t.sh.remove(); t.sh = null;              // same as Clean mode: stop injecting the bundle
                         final WebView rv = v;
                         ui.post(new Runnable() { public void run() { try { if (cur != null && cur.wv == rv) rv.reload(); } catch (Throwable e) {} } });
                         return;                                   // this load still had scripts; the reload won't
                     }
-                    // Left a relaxed site: restore injection for normal sites if it was removed.
-                    if (!relax && !t.clean && t.sh == null && scripts
+                    // Left such a site: restore injection for normal sites if it was removed.
+                    if (!scriptsOff && !relax && !t.clean && t.sh == null && scripts
                         && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                         t.sh = WebViewCompat.addDocumentStartJavaScript(v, injected, Collections.singleton("*"));
                     }
-                    // Clean profiles / relaxed belt-and-suspenders flag for anything still reading it.
-                    if (u != null && u.startsWith("http") && (t.clean || relax))
+                    // Belt-and-suspenders flag for anything still reading it.
+                    if (u != null && u.startsWith("http") && (t.clean || relax || scriptsOff))
                         v.evaluateJavascript("window.__vpSkip=true;window.__vpProbe=true;", null);
                 } catch (Throwable e) {}
                 t.loadStart = System.currentTimeMillis();

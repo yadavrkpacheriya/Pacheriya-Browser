@@ -121,15 +121,19 @@ final class Updater {
         final AlertDialog dlg = manual ? new AlertDialog.Builder(a).setTitle("Downloading update " + build).setView(pb).setCancelable(false).show() : null;
         new Thread(new Runnable() {
             public void run() {
-                try {
+                Exception lastErr = null;
+                File f = new File(a.getCacheDir(), "update.apk");
+                // Retry the whole download up to 3 times - a slow mobile network often stalls
+                // a chunk past the read timeout, which was failing the update outright.
+                for (int attempt = 1; attempt <= 3; attempt++) {
+                  try {
                     HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-                    h.setConnectTimeout(15000);
-                    h.setReadTimeout(30000);
+                    h.setConnectTimeout(20000);
+                    h.setReadTimeout(120000);   // 2 min between chunks: tolerate slow/stalling mobile data
                     h.setInstanceFollowRedirects(true);
                     h.setRequestProperty("User-Agent", "PacheriyaBrowser");
                     if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
                     final long total = h.getContentLengthLong();
-                    File f = new File(a.getCacheDir(), "update.apk");
                     InputStream in = h.getInputStream();
                     OutputStream os = new FileOutputStream(f);
                     byte[] b = new byte[65536];
@@ -140,13 +144,22 @@ final class Updater {
                         got += n;
                         if (total > 0) {
                             final int pc = (int) (got * 100 / total);
-                            if (pc != last) { last = pc; a.runOnUiThread(new Runnable() { public void run() { pb.setProgress(pc); } }); }
+                            if (pc != last) { last = pc; final int at = attempt; a.runOnUiThread(new Runnable() { public void run() { pb.setProgress(pc); if (dlg != null && at > 1) dlg.setTitle("Downloading update " + build + " (retry " + at + ")"); } }); }
                         }
                     }
                     os.close();
                     in.close();
                     if (total > 0 && f.length() != total) throw new Exception("download incomplete");
                     if (f.length() < 100000) throw new Exception("file too small");
+                    lastErr = null; break;   // success
+                  } catch (Exception ex) {
+                    lastErr = ex;
+                    try { if (f.exists()) f.delete(); } catch (Throwable t) {}
+                    if (attempt < 3) { try { Thread.sleep(2000); } catch (InterruptedException ie) {} }
+                  }
+                }
+                try {
+                    if (lastErr != null) throw lastErr;
                     final File apk = f;
                     a.runOnUiThread(new Runnable() {
                         public void run() {

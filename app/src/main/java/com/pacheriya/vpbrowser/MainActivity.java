@@ -1424,14 +1424,21 @@ public class MainActivity extends Activity {
                 // text is never touched. Pure CSS/geometry - no page scripts re-enabled.
                 if (t.collapseAdSlots) {
                     final String js =
-                        "(function(){try{function go(){try{" +
-                        "var sel='ins.adsbygoogle,[id^=google_ads],[id*=_ad_],[class*=adslot],[class*=ad-slot],[class*=ad-container],[class*=adsbygoogle],[data-ad-slot],iframe[src*=ads],iframe[id^=aswift],iframe[id^=google_ads]';" +
-                        "var els=document.querySelectorAll(sel);for(var i=0;i<els.length;i++){var e=els[i];" +
-                        "var t=(e.innerText||'').replace(/\\s+/g,'').length;" +
-                        "var r=e.getBoundingClientRect();" +
-                        "if(t<3&&r.height>30){e.style.setProperty('display','none','important');" +
-                        "var p=e.parentElement;if(p){var pt=(p.innerText||'').replace(/\\s+/g,'').length;var pr=p.getBoundingClientRect();if(pt<3&&pr.height>30&&pr.height<700)p.style.setProperty('display','none','important');}}}" +
-                        "}catch(e){}}go();setTimeout(go,1200);setTimeout(go,3000);}catch(e){}})();";
+                        "(function(){try{function clamp(e){try{e.style.setProperty('display','none','important');}catch(x){}}" +
+                        "function emptyish(e){var t=(e.innerText||'').replace(/\\s+/g,'').length;return t<3;}" +
+                        "function go(){try{" +
+                        // 1) Known ad-slot selectors (various providers).
+                        "var sel='ins.adsbygoogle,[id^=google_ads],[id*=_ad_],[id*=-ad-],[class*=adslot],[class*=ad-slot],[class*=ad-container],[class*=ad_container],[class*=adsbygoogle],[class*=adsbox],[class*=ad-wrap],[class*=ad-unit],[data-ad-slot],[data-ad-client],[data-ad],[aria-label*=Advert],iframe[src*=ads],iframe[id^=aswift],iframe[id^=google_ads]';" +
+                        "var els=document.querySelectorAll(sel);for(var i=0;i<els.length;i++){var e=els[i];var r=e.getBoundingClientRect();if(emptyish(e)&&r.height>30){clamp(e);var p=e.parentElement;if(p&&emptyish(p)){var pr=p.getBoundingClientRect();if(pr.height>30&&pr.height<760)clamp(p);}}}" +
+                        // 2) wtr-lab style: an empty box with an 'AD' badge, or a 'Report it here /
+                        //    Problematic ad' notice. Find that text, collapse its empty ad sibling.
+                        "var all=document.querySelectorAll('div,section,aside');for(var j=0;j<all.length;j++){var el=all[j];" +
+                        "var tx=(el.innerText||'').trim();" +
+                        "if(/^(ad|advertisement)$/i.test(tx)){ // a lone 'AD' label\n" +
+                        "var box=el.parentElement;if(box){var br=box.getBoundingClientRect();if(br.height>60&&(box.innerText||'').replace(/\\s+/g,'').length<40)clamp(box);}}" +
+                        "if(/problematic ad|report it here/i.test(tx)&&tx.length<80){ // the report-ad notice\n" +
+                        "var sib=el.previousElementSibling;if(sib){var sr=sib.getBoundingClientRect();if(sr.height>60&&emptyish(sib))clamp(sib);}clamp(el);}}" +
+                        "}catch(e){}}go();setTimeout(go,1000);setTimeout(go,2500);setTimeout(go,5000);}catch(e){}})();";
                     try { v.evaluateJavascript(js, null); } catch (Throwable e) {}
                 }
                 if (u.startsWith("http") && t.loadStart > 0) { long ms = System.currentTimeMillis() - t.loadStart; if (ms > 8000) { Diag.log("SLOW_PAGE", ms + "ms :: " + u); try { String sh = Uri.parse(u).getHost(); Diag.issue(MainActivity.this, "SLOW", sh == null ? "" : sh, (ms/1000) + "s to load"); } catch (Exception e) {} } }

@@ -384,7 +384,13 @@ public class MainActivity extends Activity {
             // generic OAuth/login detection by URL shape - catches any provider, so new ones don't keep breaking:
             + "var oauthLike=/\\/(gsi|oauth|oauth2|openid|signin|sign_in|sso|saml|authorize|authenticate|login\\/oauth|connect\\/authorize|recaptcha|turnstile|cdn-cgi\\/challenge|checkout|payment|netbanking)(\\/|$|\\?)/.test(p)"
             + "||/[?&](redirect_uri|client_id|response_type|sso|saml|oauth_token)=/.test(qs);"
-            + "window.__vpSkip=A.some(function(x){return h===x||h.indexOf(x)>=0;})||oauthLike;"
+            // Sites that must ALWAYS run passive (like Clean mode) because our scripts/blocker
+            // break them. Checked HERE at document-start, so __vpSkip is true BEFORE vp-core and
+            // the CSS run - setting it later in onPageStarted was too late (scripts already fired
+            // and hid the content). This is the real wtr-lab fix.
+            + "var R=['wtr-lab.com','wtr-lab.net'];"
+            + "var relaxed=R.some(function(x){return h===x||h==='www.'+x||h.indexOf('.'+x)>=0;});"
+            + "window.__vpSkip=relaxed||A.some(function(x){return h===x||h.indexOf(x)>=0;})||oauthLike;"
             + "}catch(e){window.__vpSkip=false;}"
             // Passkey/WebAuthn catcher (runs on EVERY page, even skip ones): Android
             // WebView can't do passkeys, so when a page asks for one we tell native to

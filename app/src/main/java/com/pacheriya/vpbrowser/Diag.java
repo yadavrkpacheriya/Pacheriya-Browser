@@ -54,6 +54,25 @@ final class Diag {
         sp.edit().putInt("c_" + counter, sp.getInt("c_" + counter, 0) + 1).apply();
     }
 
+    // Remember the distinct hosts the blocker killed on the CURRENT page, so a blank-page
+    // report shows exactly what was blocked (e.g. a site's own translation API).
+    private static String blkPage = "";
+    private static final java.util.LinkedHashSet<String> blkHosts = new java.util.LinkedHashSet<>();
+    static synchronized void blockedOn(String pageUrl, String resUrl) {
+        try {
+            String p = pageUrl == null ? "" : pageUrl;
+            if (!p.equals(blkPage)) { blkPage = p; blkHosts.clear(); }
+            String h = android.net.Uri.parse(resUrl).getHost();
+            if (h != null && blkHosts.size() < 40) blkHosts.add(h);
+        } catch (Throwable e) {}
+    }
+    static synchronized String blockedListForReport() {
+        if (blkHosts.isEmpty()) return "";
+        StringBuilder s = new StringBuilder("\n-- Blocked on current page --\n");
+        for (String h : blkHosts) s.append("  ").append(h).append("\n");
+        return s.toString();
+    }
+
     static synchronized void clear() {
         if (sp == null) return;
         SharedPreferences.Editor e = sp.edit();

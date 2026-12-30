@@ -265,6 +265,14 @@ final class AdBlock {
         try { String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return 0; Integer p = profiles.get(reg(ph.toLowerCase(Locale.ROOT))); return p == null ? 0 : p; }
         catch (Exception e) { return 0; }
     }
+    /** Wipe everything the ad-blocker has self-learned (undo a wrongly-learned host like
+     *  wtr-lab's content/translation API that was blanking the page). */
+    static synchronized void clearLearned() {
+        try {
+            if (learned != null) learned.clear();
+            if (learnFile != null && learnFile.exists()) learnFile.delete();
+        } catch (Throwable e) {}
+    }
     /** Wipe all learned per-site profiles (used to undo a poisoned tune run). */
     static synchronized void clearProfiles() {
         try {
@@ -320,7 +328,10 @@ final class AdBlock {
         // content CDNs that serve a site's own images/video (NOT ad networks) - some
         // blocklists wrongly flag these, which broke the actual page content.
         "phncdn.com", "rdtcdn.com", "ypncdn.com", "xhcdn.com", "xvideos-cdn.com",
-        "xnxx-cdn.com", "spankcdn.net", "tnaflixcdn.com" };
+        "xnxx-cdn.com", "spankcdn.net", "tnaflixcdn.com",
+        // reading/content sites whose chapter text comes from their own API/translation
+        // endpoint - never learn these as ads or the page goes blank
+        "wtr-lab.com", "wtr-lab.net" };
     static boolean neverLearn(String h) {
         for (String s : NEVER_LEARN) if (h.contains(s)) return true;
         return false;

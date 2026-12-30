@@ -329,9 +329,10 @@ public class MainActivity extends Activity {
         // One-time cleanup: build 290's tuner ran without rendering and saved bogus
         // "Clean+Tunnel" for all 100 sites (wikipedia, google, github included). Wipe that
         // poisoned profile store once so every site starts fresh on Normal again.
-        if (sp.getInt("profiles_wiped_v", 0) < 291) {
+        if (sp.getInt("profiles_wiped_v", 0) < 294) {
             AdBlock.clearProfiles();
-            sp.edit().putInt("profiles_wiped_v", 291).putString("blockedhosts", "").apply();  // also clear learned-blocked (may wrongly hold wtr-lab etc.)
+            AdBlock.clearLearned();   // wipe self-learned ad hosts: 6 wrong ones on wtr-lab were blanking the chapter text
+            sp.edit().putInt("profiles_wiped_v", 294).putString("blockedhosts", "").apply();
             if (blockedLearned != null) blockedLearned.clear();
         }
         adblock = sp.getBoolean("adblock", true);
@@ -1053,6 +1054,7 @@ public class MainActivity extends Activity {
                 final boolean adFile = ab(t) && AdBlock.blocked(u, t.url, imgReq);
                 if (!r.isForMainFrame() && t.url != null && !adFile) noteOrigin(t.url, u);
                 if (adFile) {
+                    try { Diag.blockedOn(t.url, u); } catch (Throwable e) {}   // record what we blocked, per page, for diagnosis
                     return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
                 // NOTE: Data Saver used to BLANK every image/font here, which broke photos
@@ -4261,7 +4263,8 @@ public class MainActivity extends Activity {
                             + "Mode: " + (sec ? "Secure (no adblock/scripts)" : cur.clean ? "Clean mode (all off)" : cur.adOff ? "Adblock off here" : "Normal (adblock on)") + "\n"
                             + "Desktop site: " + (effUa == 1 ? "on" : "off")
                             + " | Cloudflare challenge seen: " + (cur.cf ? "yes" : "no") + "\n"
-                            + "Learned ad patterns for this site: " + learned + "\n";
+                            + "Learned ad patterns for this site: " + learned + "\n"
+                            + Diag.blockedListForReport();
                     } catch (Throwable e) { lastPageReport = ""; }
                     cur.wv.loadUrl("file:///android_asset/diag.html");
                 }

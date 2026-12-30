@@ -231,9 +231,16 @@ final class AdBlock {
             }
         } catch (Throwable e) {}
     }
+    // Sites always treated like Clean mode (adblock OFF + no DOM scripts), because our
+    // ad-blocker/scripts reliably break their content. Deterministic - no learning, no guessing.
+    private static final String[] ALWAYS_RELAXED = { "wtr-lab.com", "wtr-lab.net" };
     static boolean isRelaxed(String pageUrl) {
-        try { String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return false; return relaxed.contains(reg(ph.toLowerCase(Locale.ROOT))); }
-        catch (Exception e) { return false; }
+        try {
+            String ph = Uri.parse(pageUrl).getHost(); if (ph == null) return false;
+            String d = reg(ph.toLowerCase(Locale.ROOT));
+            for (String r : ALWAYS_RELAXED) if (d.equals(r)) return true;
+            return relaxed.contains(d);
+        } catch (Exception e) { return false; }
     }
     /** Called when a page reports its content was broken by the blocker: relax that site for good. */
     static synchronized void relaxSite(String pageUrl) {

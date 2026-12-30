@@ -1201,12 +1201,27 @@ public class MainActivity extends Activity {
                     if (saved > 0 || t.profile < 0) applyProfile(t, saved);
                     t.probing = false;
                 }
-                // A site that was auto-healed (relaxed) runs like Clean mode: tell the
-                // injected scripts to go passive too, so neither the blocker nor the DOM
-                // scripts can interfere - it just loads, same as Clean mode.
-                // Clean profiles (2+) or relaxed sites: tell injected scripts to go passive.
-                try { if (u != null && u.startsWith("http") && (t.clean || AdBlock.isRelaxed(u)))
-                        v.evaluateJavascript("window.__vpSkip=true;window.__vpProbe=true;", null); } catch (Throwable e) {}
+                // Always-relaxed sites (e.g. wtr-lab) must behave EXACTLY like Clean mode. Clean
+                // mode works by REMOVING the document-start script entirely (not by a late flag),
+                // so do the same here: if this URL is relaxed and the script is still attached,
+                // remove it and reload once so the page loads with NO injected scripts at all.
+                try {
+                    boolean relax = u != null && u.startsWith("http") && AdBlock.isRelaxed(u);
+                    if (relax && t.sh != null) {
+                        t.sh.remove(); t.sh = null;              // same as Clean mode: stop injecting the bundle
+                        final WebView rv = v;
+                        ui.post(new Runnable() { public void run() { try { if (cur != null && cur.wv == rv) rv.reload(); } catch (Throwable e) {} } });
+                        return;                                   // this load still had scripts; the reload won't
+                    }
+                    // Left a relaxed site: restore injection for normal sites if it was removed.
+                    if (!relax && !t.clean && t.sh == null && scripts
+                        && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                        t.sh = WebViewCompat.addDocumentStartJavaScript(v, injected, Collections.singleton("*"));
+                    }
+                    // Clean profiles / relaxed belt-and-suspenders flag for anything still reading it.
+                    if (u != null && u.startsWith("http") && (t.clean || relax))
+                        v.evaluateJavascript("window.__vpSkip=true;window.__vpProbe=true;", null);
+                } catch (Throwable e) {}
                 t.loadStart = System.currentTimeMillis();
                 // Present a clean Chrome UA on sign-in hosts so Google/Microsoft accept the in-app WebView (no other browser needed).
                 try {

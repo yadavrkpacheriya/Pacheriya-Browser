@@ -113,6 +113,7 @@ public class MainActivity extends Activity {
         boolean swipeOff;  // reader mode asked for pull-to-refresh to stay off
         boolean cf;        // a Cloudflare / bot-check challenge is currently running on this tab
         boolean clean;     // Clean mode: no VP scripts, no ad blocker on this tab (for diagnosing a broken page)
+        boolean collapseAdSlots; // scripts-off site: collapse empty ad-slot boxes (text-safe)
         boolean tunnelRetried; // we've already auto-tunnel-retried this page load (reset per navigation)
         boolean netRetried;    // we've already retried once after a NETWORK_CHANGED blip
         boolean loaded;        // this page has finished loading at least once (has content to show)
@@ -1225,6 +1226,10 @@ public class MainActivity extends Activity {
                     // Belt-and-suspenders flag for anything still reading it.
                     if (u != null && u.startsWith("http") && (t.clean || relax || scriptsOff))
                         v.evaluateJavascript("window.__vpSkip=true;window.__vpProbe=true;", null);
+                    // scriptsOff sites: the blocker kills the ad's network request, but the site's
+                    // own EMPTY ad-slot box still reserves space. Collapse ONLY empty ad slots -
+                    // never anything containing real text, so the chapter is untouched.
+                    if (scriptsOff) t.collapseAdSlots = true;
                 } catch (Throwable e) {}
                 t.loadStart = System.currentTimeMillis();
                 // Present a clean Chrome UA on sign-in hosts so Google/Microsoft accept the in-app WebView (no other browser needed).
@@ -1414,6 +1419,21 @@ public class MainActivity extends Activity {
 
             @Override public void onPageFinished(WebView v, String u) {
                 if (u != null && u.startsWith("http")) t.loaded = true;   // has real content now
+                // Collapse empty ad-slot boxes on scripts-off sites (wtr-lab). Runs twice as the
+                // page settles. Hides ONLY ad-marked boxes that hold no real text, so the chapter
+                // text is never touched. Pure CSS/geometry - no page scripts re-enabled.
+                if (t.collapseAdSlots) {
+                    final String js =
+                        "(function(){try{function go(){try{" +
+                        "var sel='ins.adsbygoogle,[id^=google_ads],[id*=_ad_],[class*=adslot],[class*=ad-slot],[class*=ad-container],[class*=adsbygoogle],[data-ad-slot],iframe[src*=ads],iframe[id^=aswift],iframe[id^=google_ads]';" +
+                        "var els=document.querySelectorAll(sel);for(var i=0;i<els.length;i++){var e=els[i];" +
+                        "var t=(e.innerText||'').replace(/\\s+/g,'').length;" +
+                        "var r=e.getBoundingClientRect();" +
+                        "if(t<3&&r.height>30){e.style.setProperty('display','none','important');" +
+                        "var p=e.parentElement;if(p){var pt=(p.innerText||'').replace(/\\s+/g,'').length;var pr=p.getBoundingClientRect();if(pt<3&&pr.height>30&&pr.height<700)p.style.setProperty('display','none','important');}}}" +
+                        "}catch(e){}}go();setTimeout(go,1200);setTimeout(go,3000);}catch(e){}})();";
+                    try { v.evaluateJavascript(js, null); } catch (Throwable e) {}
+                }
                 if (u.startsWith("http") && t.loadStart > 0) { long ms = System.currentTimeMillis() - t.loadStart; if (ms > 8000) { Diag.log("SLOW_PAGE", ms + "ms :: " + u); try { String sh = Uri.parse(u).getHost(); Diag.issue(MainActivity.this, "SLOW", sh == null ? "" : sh, (ms/1000) + "s to load"); } catch (Exception e) {} } }
                 String ti = v.getTitle();
                 t.title = (ti == null || ti.isEmpty()) ? u : ti;

@@ -353,9 +353,25 @@
           if (sig && cnt >= 2 && /^[a-z]+\.[A-Za-z0-9_.\-]+$/.test(sig)) sels.push(sig);
         });
         if (!sels.length) return;
-        var st = document.createElement('style');
-        st.textContent = sels.join(',') + '{display:none !important;}';
-        (document.head || document.documentElement).appendChild(st);
+        // Hide matches ONE BY ONE, and NEVER hide an element that holds real article text
+        // or media - a learned selector can share a class with the content container, and a
+        // blanket CSS 'display:none' would blank the whole page (this blanked wtr-lab).
+        function sweep() {
+          sels.forEach(function (sel) {
+            try {
+              document.querySelectorAll(sel).forEach(function (el) {
+                if (el.__vpKept) return;
+                var txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                var hasMedia = el.querySelector && el.querySelector('img[src],video,canvas,p,article');
+                // real content => leave it alone, permanently
+                if (txt.length > 140 || hasMedia) { el.__vpKept = 1; return; }
+                el.style.setProperty('display', 'none', 'important');
+              });
+            } catch (e) {}
+          });
+        }
+        sweep();
+        document.addEventListener('DOMContentLoaded', sweep, { once: true });
       } catch (e) {}
     }
     applyLearned();

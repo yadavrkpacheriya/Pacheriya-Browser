@@ -329,10 +329,16 @@ public class MainActivity extends Activity {
         // One-time cleanup: build 290's tuner ran without rendering and saved bogus
         // "Clean+Tunnel" for all 100 sites (wikipedia, google, github included). Wipe that
         // poisoned profile store once so every site starts fresh on Normal again.
-        if (sp.getInt("profiles_wiped_v", 0) < 294) {
+        if (sp.getInt("profiles_wiped_v", 0) < 295) {
             AdBlock.clearProfiles();
-            AdBlock.clearLearned();   // wipe self-learned ad hosts: 6 wrong ones on wtr-lab were blanking the chapter text
-            sp.edit().putInt("profiles_wiped_v", 294).putString("blockedhosts", "").apply();
+            AdBlock.clearLearned();   // wipe self-learned ad hosts
+            android.content.SharedPreferences.Editor ed = sp.edit();
+            ed.putInt("profiles_wiped_v", 295).putString("blockedhosts", "");
+            // CRITICAL: wipe learned CSS selectors (adlrn_<host>). These hide elements with
+            // display:none!important on next visit, and a wrong one was hiding wtr-lab's whole
+            // chapter-text container in normal mode (Clean mode skips vp-core, so text showed).
+            for (String k : new java.util.ArrayList<>(sp.getAll().keySet())) if (k.startsWith("adlrn_")) ed.remove(k);
+            ed.apply();
             if (blockedLearned != null) blockedLearned.clear();
         }
         adblock = sp.getBoolean("adblock", true);
